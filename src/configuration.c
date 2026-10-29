@@ -1057,8 +1057,8 @@ static bool configureOPA(void) {
     return false;
   }
 
-  /* OPA3 can only be a pulse or analog input */
-  if ((2u == ch) && isOneWire) {
+  /* v1.0 board: OPA3 can only be a pulse or analog input */
+  if ((2u == ch) && isOneWire && (1u == emon32BoardRevision())) {
     serialPutsError("OPA3 only supports pulse and analog input.");
     return false;
   }

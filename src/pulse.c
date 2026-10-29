@@ -16,14 +16,15 @@ static volatile PulseLvl_t pulseLvlLast[NUM_OPA];
 PulseCfg_t *pulseGetCfg(const size_t index) { return &pulseCfg[index]; }
 
 void pulseInit(const size_t index) {
-  static const uint8_t opaPUs[] = {PIN_OPA1_PU, PIN_OPA2_PU};
+  static const uint8_t opaPUs[] = {PIN_OPA1_PU, PIN_OPA2_PU, PIN_OPA3_PU};
 
   const uint8_t pin = pulseCfg[index].pin;
 
-  /* Enable pull up if configured and allow a delay to charge RC. OPA1/2 have an
-   * external pull-up; for OPA3 enable the weak internal pull-up */
+  /* Enable pull up if configured and allow a delay to charge RC.
+   * v1.0 board: OPA3 does not have an external pull up, use internal.
+   */
   if (pulseCfg[index].puEn) {
-    if (index < 2u) {
+    if ((index < 2u) || (1u != emon32BoardRevision())) {
       portPinDir(GRP_OPA, opaPUs[index], PIN_DIR_OUT);
       portPinDrv(GRP_OPA, opaPUs[index], PIN_DRV_SET);
     } else {

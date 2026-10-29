@@ -315,7 +315,7 @@ void emon32ExpanderSetup(void) {
   bool           ct7_12 = false;
   extern uint8_t pinsADC[][2];
 
-  if (1u == emon32BoardRevision) {
+  if (1u == emon32BoardRevision()) {
     for (size_t i = 0; i < 6u; i++) {
       if (pConfig->ctCfg[i + 6u].ctActive) {
         ct7_12 = true;
@@ -599,8 +599,8 @@ static void tempSample(const uint32_t numTempSensors) {
  *  @return number of temperature sensors found
  */
 static uint32_t tempSetup(Emon32Dataset_t *pData) {
-  const uint8_t opaPins[NUM_OPA] = {PIN_OPA1, PIN_OPA2};
-  const uint8_t opaPUs[NUM_OPA]  = {PIN_OPA1_PU, PIN_OPA2_PU};
+  const uint8_t opaPins[NUM_OPA] = {PIN_OPA1, PIN_OPA2, PIN_OPA3};
+  const uint8_t opaPUs[NUM_OPA]  = {PIN_OPA1_PU, PIN_OPA2_PU, PIN_OPA3_PU};
 
   uint32_t       numTempSensors = 0;
   DS18B20_conf_t dsCfg          = {0};
