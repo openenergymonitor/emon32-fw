@@ -83,13 +83,17 @@ void portSetup(void) {
   for (size_t i = 0; pinsGPIO_In[i][0] != 0xFF; i++) {
     uint8_t p = pinsGPIO_In[i][1];
 
+    /* OPA pins are pull down */
     if (GRP_OPA == pinsGPIO_In[i][0] &&
         ((PIN_OPA1 == p) || (PIN_OPA2 == p) || (PIN_OPA3 == p) ||
          (PIN_OPA1_PU == p) || (PIN_OPA2_PU == p))) {
       input(pinsGPIO_In[i][0], pinsGPIO_In[i][1], false);
-    } else if (GRP_RFM_INTF == pinsGPIO_In[i][0] &&
-               PIN_RFM_RST == pinsGPIO_In[i][1]) {
+      /* RFM interrupt is pull down */
+    } else if ((GRP_RFM_INTF == pinsGPIO_In[i][0]) && (PIN_RFM_RST == p)) {
       input(GRP_RFM_INTF, PIN_RFM_RST, false);
+      /* 6CT expander sense is pull down*/
+    } else if ((GRP_EXP_SENSE == pinsGPIO_In[i][0]) && (PIN_EXP_SENSE == p)) {
+      input(GRP_EXP_SENSE, PIN_EXP_SENSE, false);
     } else {
       input(pinsGPIO_In[i][0], pinsGPIO_In[i][1], true);
     }

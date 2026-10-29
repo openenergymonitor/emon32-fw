@@ -315,11 +315,15 @@ void emon32ExpanderSetup(void) {
   bool           ct7_12 = false;
   extern uint8_t pinsADC[][2];
 
-  for (size_t i = 0; i < 6u; i++) {
-    if (pConfig->ctCfg[i + 6u].ctActive) {
-      ct7_12 = true;
-      break;
+  if (1u == emon32BoardRevision) {
+    for (size_t i = 0; i < 6u; i++) {
+      if (pConfig->ctCfg[i + 6u].ctActive) {
+        ct7_12 = true;
+        break;
+      }
     }
+  } else {
+    ct7_12 = portPinValue(GRP_EXP_SENSE, PIN_EXP_SENSE);
   }
 
   /* Configure the expander pins as ADC inputs or GPIO with pull down. This
