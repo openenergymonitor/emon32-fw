@@ -283,6 +283,26 @@ static void evtClear(const EVTSRC_t evt) {
   __enable_irq();
 }
 
+uint32_t emon32BoardRevision(void) {
+  static bool     read          = false;
+  static uint32_t boardRevision = 0;
+
+  if (!read) {
+    read = true;
+    /* Had to re-order pins, so REV0 must be 0 for all boards after v1.0 */
+    if (portPinValue(GRP_REV0, PIN_REV0)) {
+      boardRevision = 1u;
+    } else {
+      uint32_t rev12[2] = {0};
+
+      rev12[0]      = (uint32_t)portPinValue(GRP_REV1_1_1, PIN_REV1_1_1);
+      rev12[1]      = (uint32_t)portPinValue(GRP_REV2_1_1, PIN_REV2_1_1);
+      boardRevision = rev12[0] << 1u | rev12[1] << 2u;
+    }
+  }
+  return boardRevision;
+}
+
 void emon32EventSet(const EVTSRC_t evt) {
   /* Disable interrupts during RMW update of event status */
   uint32_t evtDecode = (1u << evt);

@@ -97,7 +97,6 @@ static bool      configureSerialLog(void);
 static void      confirmationClear(void);
 static void      confirmationStart(ConfirmState_t state);
 static void      enterBootloader(void);
-static uint32_t  getBoardRevision(void);
 static char     *getLastReset(void);
 static void      handleConfirmation(char c);
 static void      inBufferClear(const size_t n);
@@ -642,7 +641,7 @@ static void configureBackup(void) {
   serialPuts("{");
   /* {board_info} dict */
   serialPuts("\"board_info\":{");
-  printf_("\"revision\":%ld,", getBoardRevision());
+  printf_("\"revision\":%ld,", emon32BoardRevision());
   printf_("\"serial\":\"0x%02lx%02lx%02lx%02lx\",", getUniqueID(0),
           getUniqueID(1), getUniqueID(2), getUniqueID(3));
   printf_("\"fw\":\"%s\"},", emon32_build_info().release);
@@ -1290,17 +1289,6 @@ static void enterBootloader(void) {
  * Board information helpers
  *************************************/
 
-/*! @brief Get the board revision, software visible changes only
- *  @return board revision, 0-7
- */
-static uint32_t getBoardRevision(void) {
-  uint32_t boardRev = 0;
-  boardRev |= portPinValue(GRP_REV0, PIN_REV0);
-  boardRev |= portPinValue(GRP_REV1, PIN_REV1) << 1;
-  boardRev |= portPinValue(GRP_REV2, PIN_REV2) << 2;
-  return boardRev;
-}
-
 /*! @brief Get the last reset cause (16.8.14)
  *  @return null-terminated string with the last cause.
  */
@@ -1623,7 +1611,7 @@ static void printSettingsKV(bool fromNvm) {
   Emon32Config_t *pCfg = fromNvm ? &config_nvm : &config;
 
   serialPuts("hardware = emonPi3\r\n");
-  printf_("hardware_rev = %lu\r\n", getBoardRevision());
+  printf_("hardware_rev = %lu\r\n", emon32BoardRevision());
   printf_("version = %s\r\n", emon32_build_info().release);
   printf_("commit = %s\r\n", emon32_build_info().revision);
   printf_("bootloader = %s\r\n",
@@ -1711,7 +1699,7 @@ static void shutdownPi(void) {
   }
 
   serialPuts("> Shut down Raspberry Pi? 'y' to proceed.\r\n");
-  if (1u == getBoardRevision()) {
+  if (1u == emon32BoardRevision()) {
     serialPuts("> This will not remove power, only indicate when safe.\r\n");
   }
   confirmationStart(CONFIRM_SHUTDOWN_PI);
@@ -1996,7 +1984,7 @@ void configFirmwareBoardInfo(void) {
   serialPuts("▀█▄▄▄ ██ ██ ██ ▀███▀ ██ ██ ███████▀ ████████\r\n\r\n");
 
   serialPuts("> Board:\r\n");
-  printf_("  - emonPi3/emonTx6 (arch. rev. %lu)\r\n", getBoardRevision());
+  printf_("  - emonPi3/emonTx6 (arch. rev. %lu)\r\n", emon32BoardRevision());
   printf_("  - Serial    : 0x%02lx%02lx%02lx%02lx\r\n", getUniqueID(0),
           getUniqueID(1), getUniqueID(2), getUniqueID(3));
   printf_("  - Last reset: %s\r\n", getLastReset());
