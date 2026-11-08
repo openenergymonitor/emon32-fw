@@ -3,6 +3,11 @@
 > [!NOTE]
 > Only changes between tags will be described here. Changes are sorted by descending time.
 
+## v1.2.1
+
+- Support for external precision time base (v1.1 hardware only).
+- Hardware presence indication for CT expander (v1.1 hardware only).
+
 ## v1.2.0
 
 - Added frequency monitoring.

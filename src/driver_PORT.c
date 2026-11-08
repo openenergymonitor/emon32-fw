@@ -86,7 +86,7 @@ void portSetup(void) {
     /* OPA pins are pull down */
     if (GRP_OPA == pinsGPIO_In[i][0] &&
         ((PIN_OPA1 == p) || (PIN_OPA2 == p) || (PIN_OPA3 == p) ||
-         (PIN_OPA1_PU == p) || (PIN_OPA2_PU == p))) {
+         (PIN_OPA1_PU == p) || (PIN_OPA2_PU == p) || (PIN_OPA3_PU == p))) {
       input(pinsGPIO_In[i][0], pinsGPIO_In[i][1], false);
       /* RFM interrupt is pull down */
     } else if ((GRP_RFM_INTF == pinsGPIO_In[i][0]) && (PIN_RFM_RST == p)) {

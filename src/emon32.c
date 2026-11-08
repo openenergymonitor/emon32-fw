@@ -329,8 +329,8 @@ void emon32ExpanderSetup(void) {
   /* Configure the expander pins as ADC inputs or GPIO with pull down. This
    * removes any floating voltages on these pins. */
   for (size_t i = 0; i < 6u; i++) {
-    const uint8_t grp = pinsADC[i + 11u][0];
-    const uint8_t pin = pinsADC[i + 11u][1];
+    const uint8_t grp = pinsADC[i + 10u][0];
+    const uint8_t pin = pinsADC[i + 10u][1];
     if (ct7_12) {
       portPinMux(grp, pin, PORT_PMUX_PMUXE_B_Val);
     } else {
@@ -788,7 +788,6 @@ int main(void) {
    * non-volatile memory (NVM). If the NVM has not been used before then
    * store default configuration and 0 energy accumulator area.
    */
-  serialPuts("> Reading configuration and accumulators from NVM...\r\n");
   pConfig = configLoadFromNVM();
 
   /* Load the accumulated energy and pulse values from NVM. */

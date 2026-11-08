@@ -127,6 +127,7 @@
 /* External 1.0 MHz oscillator (v1.1 board onwards) */
 #define GRP_OSC1MHZ GRP_PINB
 #define PIN_OSC1MHZ 11u
+#define MUX_OSC1MHZ PORT_PMUX_PMUXE_H
 
 /* LEDs */
 #define GRP_LED_STATUS GRP_PINB

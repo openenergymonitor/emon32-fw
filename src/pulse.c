@@ -34,7 +34,7 @@ void pulseInit(const size_t index) {
     timerDelay_ms(1);
   } else {
     /* Disable external pull ups */
-    if (index < 2u) {
+    if (index < 2u || (1u != emon32BoardRevision())) {
       portPinDir(GRP_OPA, opaPUs[index], PIN_DIR_IN);
       portPinCfg(GRP_OPA, opaPUs[index], PORT_PINCFG_PULLEN, PIN_CFG_CLR);
     }
