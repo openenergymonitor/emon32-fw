@@ -59,7 +59,7 @@ const char configHelpText[] =
     " - t           : trigger report on next cycle\r\n"
     " - u           : store current accumulator values to NVM\r\n"
     " - v           : firmware and board information\r\n"
-    " - w<n>        : RF active. n = 0: OFF, n = 1: ON\r\n"
+    " - w<n>        : RF active. n = 0: OFF, n = 1: ON (Tx), n = 2: ON (Rx)\r\n"
     " - x<n>        : 433 MHz compatibility. n = 0: 433.92 MHz, n = 1: "
     "433.00 MHz\r\n"
     " - ye<n> <m>   : set energy accumulator n to m Wh\r\n"

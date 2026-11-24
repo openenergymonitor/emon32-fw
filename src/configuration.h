@@ -7,6 +7,8 @@
 #include "board_def.h"
 #include "util.h"
 
+typedef enum RfmUse_ { RFM_OFF = 0, RFM_Tx = 1u, RFM_Rx = 2u } RfmUse_t;
+
 typedef struct CalibConfig_ {
   bool    inProgress; /* true when a configuration is in progress. */
   bool    isCT;       /* Indicate if channel is CT or V. */
@@ -40,7 +42,7 @@ typedef struct __attribute__((__packed__)) BaseCfg_ {
 } BaseCfg_t;
 
 typedef struct __attribute__((__packed__)) DataTxCfg_ {
-  bool    useRFM;  /* Send over wireless link */
+  uint8_t useRFM;  /* Configures RF: 0: OFF, 1: Tx, 2: Rx */
   uint8_t rfmFreq; /* 0: 868 MHz, 1: 915 MHz, 2: 433.00 MHz, 3: 433.92 MHz */
   uint8_t rfmPwr;  /* RFM power level */
   uint8_t res0;

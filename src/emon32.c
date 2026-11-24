@@ -660,18 +660,10 @@ static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
   if ('a' == pConfig->opaCfg[2].func) {
     chsActive.analog = pConfig->opaCfg[2].opaActive;
   }
-  const DataPackOpts_t opts = {.bufSize    = TX_BUFFER_W,
-                               .json       = pConfig->baseCfg.useJson,
-                               .serialLog  = pConfig->baseCfg.logToSerial,
-                               .pChsActive = &chsActive};
 
-  (void)dataPackSerial(pSrc, txBuffer, &opts);
+  const RfmUse_t rf = (RfmUse_t)pConfig->dataTxCfg.useRFM;
 
-  if (pConfig->dataTxCfg.useRFM) {
-
-    if (0 != pConfig->baseCfg.logToSerial) {
-      serialPuts(txBuffer);
-    }
+  if (rf == RFM_Tx) {
     /* Always send CT1-6 */
     *pPkt = 0x1u;
 
@@ -700,16 +692,20 @@ static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
       }
     }
 
-    __disable_irq();
     if (sercomExtIntfEnabled()) {
       emon32EventSet(EVT_TX_RFM);
     }
-    __enable_irq();
+  }
 
-  } else {
-    if (0 != pConfig->baseCfg.logToSerial) {
-      serialPuts(txBuffer);
-    }
+  if (0 != pConfig->baseCfg.logToSerial) {
+    const DataPackOpts_t opts = {.bufSize    = TX_BUFFER_W,
+                                 .json       = pConfig->baseCfg.useJson,
+                                 .serialLog  = pConfig->baseCfg.logToSerial,
+                                 .pChsActive = &chsActive};
+
+    (void)dataPackSerial(pSrc, txBuffer, &opts);
+
+    serialPuts(txBuffer);
   }
 }
 

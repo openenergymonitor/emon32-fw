@@ -60,7 +60,7 @@ To test if your serial connection is working, try these commands first:
 | **t** | Trigger report on next cycle (force immediate data transmission) |
 | **u** | Save accumulator values to NVM |
 | **v** | Show firmware and board information |
-| **w\<n>** | RF module active<br>- `w0`: Disable RF<br>- `w1`: Enable RF |
+| **w\<n>** | RF module active<br>- `w0`: Disable RF<br>- `w1`: Enable RF (Tx)<br>- `w2`: Enable RF (Rx) |
 | **x\<n>** | 433 MHz RF frequency compatibility<br>- `x0`: 433.92 MHz (standard)<br>- `x1`: 433.00 MHz (legacy compatibility) |
 | **ye\<n> \<m>** | Set energy accumulator `n` to `m` Wh |
 | **yp\<n> \<m>** | Set pulse accumulator `n` to `m` pulses |

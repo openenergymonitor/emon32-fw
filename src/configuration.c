@@ -197,7 +197,7 @@ static void configDefault(void) {
   config.baseCfg.logToSerial  = true;
   config.baseCfg.useJson      = false;
   config.baseCfg.debugSerial  = false;
-  config.dataTxCfg.useRFM     = true;
+  config.dataTxCfg.useRFM     = (uint8_t)RFM_Tx;
   config.dataTxCfg.rfmPwr     = RFM_PALEVEL_DEF;
   config.dataTxCfg.rfmFreq    = RFM_FREQ_DEF;
 
@@ -1173,13 +1173,16 @@ static bool configureRFEnable(void) {
   }
 
   ConvUint_t conv = utilAtoui(cmdArgs.argv[0] + 1, ITOA_BASE10);
-  if (!conv.valid || conv.val.u32 > 1u) {
-    serialPutsError("RF enable must be 0 or 1.");
+  if (!conv.valid || conv.val.u32 > 2u) {
+    serialPutsError("RF enable must be 0, 1, or 2.");
     return false;
   }
 
-  config.dataTxCfg.useRFM = (bool)conv.val.u32;
-  printf_("RF = %s\r\n", conv.val.u32 ? "on" : "off");
+  config.dataTxCfg.useRFM = conv.val.u8;
+  RfmUse_t rfm            = (RfmUse_t)conv.val.u8;
+  printf_("RF = %s\r\n", (rfm == RFM_OFF)  ? "off"
+                         : (rfm == RFM_Tx) ? "tx"
+                                           : "rx");
 
   return true;
 }
@@ -1426,7 +1429,10 @@ static void printSettingOPA(const size_t ch, bool fromNvm) {
 static void printSettingRF(bool fromNvm) {
   Emon32Config_t *pCfg = fromNvm ? &config_nvm : &config;
 
-  printf_("RF = %s, ", pCfg->dataTxCfg.useRFM ? "on" : "off");
+  const RfmUse_t rfCfg = (RfmUse_t)pCfg->dataTxCfg.useRFM;
+
+  printf_("RF = %s, ",
+          (rfCfg == RFM_OFF) ? "off" : ((rfCfg == RFM_Tx) ? "tx" : "rx"));
   serialPuts("rfBand = ");
   printSettingRFFreq(fromNvm);
   serialPuts(" MHz, ");
