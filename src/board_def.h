@@ -144,9 +144,11 @@
 #define PIN_OPA2_PU 19u
 #define PIN_OPA3_PU 28u
 
-/* DISABLE_EXT_INTFn */
+/* RPi interface */
 #define GRP_DISABLE_EXTn GRP_PINB
 #define PIN_DISABLE_EXTn 16u
+#define GRP_RPI_PWR      GRP_PINA
+#define PIN_RPI_PWR      0u /* v1.1+ board only */
 
 /* 6CT Expander sense */
 #define GRP_EXP_SENSE GRP_PINB

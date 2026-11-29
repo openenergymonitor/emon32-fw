@@ -8,6 +8,7 @@
 const uint8_t pinsGPIO_Out[][2] = {{GRP_PINB, PIN_LED_STATUS},
                                    {GRP_PINB, PIN_LED_PROG},
                                    {GRP_PINA, PIN_SPI_RFM_SS},
+                                   {GRP_RPI_PWR, PIN_RPI_PWR},
                                    {0xFF, 0}};
 
 const uint8_t pinsGPIO_In[][2] = {{GRP_OPA, PIN_OPA1},
@@ -26,9 +27,9 @@ const uint8_t pinsGPIO_In[][2] = {{GRP_OPA, PIN_OPA1},
                                   {GRP_EXP_SENSE, PIN_EXP_SENSE},
                                   {0xFF, 0}};
 
-const uint8_t pinsUnused[][2] = {
-    {GRP_PINA, 0u},  {GRP_PINA, 1u},  {GRP_PINB, 10u}, {GRP_PINB, 11u},
-    {GRP_PINB, 30u}, {GRP_PINB, 31u}, {0xFF, 0}};
+const uint8_t pinsUnused[][2] = {{GRP_PINA, 1u},  {GRP_PINB, 10u},
+                                 {GRP_PINB, 11u}, {GRP_PINB, 30u},
+                                 {GRP_PINB, 31u}, {0xFF, 0}};
 
 /* ADC input pins. Voltages are the first and contiguous; CT channels can be
  * remapped to ease layout. */

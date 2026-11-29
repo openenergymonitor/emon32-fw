@@ -7,6 +7,7 @@
 
 - Support for external precision time base (v1.1 hardware only).
 - Hardware presence indication for CT expander (v1.1 hardware only).
+- Power switch for Raspberry Pi (v1.1 hardware only).
 
 ## v1.2.0
 

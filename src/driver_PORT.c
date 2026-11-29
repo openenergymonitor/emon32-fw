@@ -69,12 +69,15 @@ void portSetup(void) {
 
   /* GPIO outputs - also enable read buffer */
   for (size_t i = 0; pinsGPIO_Out[i][0] != 0xFF; i++) {
-    portPinDir(pinsGPIO_Out[i][0], pinsGPIO_Out[i][1], PIN_DIR_OUT);
-    /* RFM69 !SS must be HIGH */
-    if ((GRP_SERCOM_SPI == pinsGPIO_Out[i][0]) &&
-        (PIN_SPI_RFM_SS == pinsGPIO_Out[i][1])) {
-      portPinDrv(GRP_PINA, PIN_SPI_RFM_SS, PIN_DRV_SET);
+    /* RFM69 !SS and RPi power enable must be HIGH */
+    const bool rfm69SPI = (GRP_SERCOM_SPI == pinsGPIO_Out[i][0]) &&
+                          (PIN_SPI_RFM_SS == pinsGPIO_Out[i][1]);
+    const bool rpiPwr   = (GRP_RPI_PWR == pinsGPIO_Out[i][0]) &&
+                          (PIN_RPI_PWR == pinsGPIO_Out[i][1]);
+    if (rfm69SPI || rpiPwr) {
+      portPinDrv(pinsGPIO_Out[i][0], pinsGPIO_Out[i][1], PIN_DRV_SET);
     }
+    portPinDir(pinsGPIO_Out[i][0], pinsGPIO_Out[i][1], PIN_DIR_OUT);
     portPinCfg(pinsGPIO_Out[i][0], pinsGPIO_Out[i][1], PORT_PINCFG_INEN,
                PIN_CFG_SET);
   }
