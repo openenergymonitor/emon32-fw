@@ -6,7 +6,6 @@
 #include "configuration.h"
 #include "driver_PORT.h"
 #include "driver_USB.h"
-#include "tusb_config.h"
 
 bool usbCDCIsConnected(void) { return tud_cdc_connected(); }
 

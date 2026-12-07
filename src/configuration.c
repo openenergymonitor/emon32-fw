@@ -1,7 +1,5 @@
-#include <inttypes.h>
+#include <stdint.h>
 #include <string.h>
-
-#include "emon32_assert.h"
 
 #include "driver_SERCOM.h"
 #include "driver_TIME.h"

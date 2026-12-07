@@ -4,7 +4,6 @@
 #include "driver_PORT.h"
 #include "driver_SERCOM.h"
 #include "driver_TIME.h"
-#include "uartFifo.h"
 
 #define I2CM_ACTIVATE_TIMEOUT_US 200u /* Time to wait for I2C address phase */
 #define I2CM_DATA_TIMEOUT_US     200u /* Time to wait for I2C data byte */
