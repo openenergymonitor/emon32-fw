@@ -1,6 +1,8 @@
 emonPi3 and emonTx6 User Guide
 ==============================
 
+<a class="btn" href="https://shop.openenergymonitor.com/electricity/">Buy in Shop</a>
+
 .. toctree::
    :maxdepth: 2
 
