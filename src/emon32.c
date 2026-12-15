@@ -266,6 +266,7 @@ void ecmConfigure(void) {
   for (size_t i = 0; i < NUM_V; i++) {
     ecmCfg->vCfg[i].voltageCalRaw = pConfig->voltageCfg[i].voltageCal;
     ecmCfg->vCfg[i].vActive       = pConfig->voltageCfg[i].vActive;
+    ecmCfg->vCfg[i].phase         = pConfig->voltageCfg[i].phase;
   }
 
   for (size_t i = 0; i < NUM_CT; i++) {
