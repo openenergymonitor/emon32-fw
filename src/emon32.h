@@ -42,6 +42,16 @@ typedef struct Emon32Dataset_ {
   int16_t       temp[TEMP_MAX_ONEWIRE];
 } Emon32Dataset_t;
 
+typedef struct __attribute__((__packed__)) EmonTHReadings_ {
+  int16_t  iTemp;     /* Internal temperature */
+  int16_t  eTemp;     /* External temperature */
+  uint16_t iHumidity; /* Internal humidity */
+  uint16_t batt;      /* Battery level */
+  uint32_t pulse;     /* Pulse count */
+  uint16_t co2;       /* CO2 */
+} EmonTHReadings_t;
+_Static_assert(sizeof(EmonTHReadings_t) == 14, "EmonTH3Readings not 14 bytes");
+
 typedef struct __attribute__((__packed__)) Emon32Cumulative_ {
   int32_t  wattHour[NUM_CT];
   uint32_t pulseCnt[NUM_OPA];
@@ -87,7 +97,8 @@ typedef enum EVTSRC_ {
   EVT_SMP_CFG_START   = 3u,
   EVT_PI_SHUTDOWN     = 4u,
   EVT_ECM_SET_CMPL    = 8u,
-  EVT_TX_RFM          = 9u,
+  EVT_RFM_TX          = 9u,
+  EVT_RFM_RX          = 10u,
   EVT_OPA_INIT        = 14u,
   EVT_TEMP_READ       = 15u,
   EVT_PROCESS_RX_CHAR = 18u,

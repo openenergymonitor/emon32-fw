@@ -58,13 +58,15 @@ Emon32Config_t          *pConfig       = 0;
  * Static function prototypes
  *************************************/
 
+static void cumulativeNVMClear(void);
 static void cumulativeNVMLoad(Emon32Cumulative_t *pPkt, Emon32Dataset_t *pData);
-static void cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
+static bool cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
                                const Emon32Dataset_t *pData, bool blocking);
 static void cumulativeProcess(Emon32Cumulative_t    *pPkt,
                               const Emon32Dataset_t *pData,
                               const uint32_t         epDeltaStore);
 static void datasetAddPulse(Emon32Dataset_t *pDst);
+static void echoHandle(void);
 static void ecmDmaCallback(void);
 static void evtKiloHertz(void);
 static void evtClear(const EVTSRC_t evt);
@@ -72,6 +74,7 @@ static bool evtPending(EVTSRC_t evt);
 static bool evtTake(const EVTSRC_t evt);
 static void pulseConfigure(void);
 static void rfmConfigure(void);
+static void rfmReceive(void);
 static bool ssd1306IndicateShutdown(void);
 static void ssd1306IndicateStartup(void);
 static void ssd1306RefreshTitle(void);
@@ -87,6 +90,25 @@ static void     waitWithUSB(uint32_t t_ms);
 /*************************************
  * Functions
  *************************************/
+
+static void cumulativeNVMClear(void) {
+  /* Configuration request to clear all accumulator values (energy and
+   * pulse count). The NVM is overwritten with 0s and the index of the
+   * next read/write is reset. Clear the running counters in the main
+   * loop, any residual energy in the dataset, and all pulse counters.
+   */
+
+  lastStoredEP.E = 0;
+  lastStoredEP.P = 0;
+
+  eepromWLClear();
+  eepromWLReset(sizeof(Emon32Cumulative_t));
+  ecmEnergyClear();
+  for (size_t i = 0; i < NUM_OPA; i++) {
+    pulseSetCount(i, 0);
+  }
+  serialPuts("    - Accumulators cleared.\r\n");
+}
 
 /*! @brief Load cumulative energy and pulse values from NVM
  *  @param [in] pPkt : pointer to cumulative energy structure
@@ -129,10 +151,15 @@ static void cumulativeNVMLoad(Emon32Cumulative_t *pPkt,
  *  @param [in] pPkt : pointer to cumulative values
  *  @param [in] pData : pointer to current dataset
  */
-static void cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
+static bool cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
                                const Emon32Dataset_t *pData, bool blocking) {
   EMON32_ASSERT(pPkt);
   EMON32_ASSERT(pData);
+
+  /* If `u` command is run before CM data is ready, pECM will be NULL.  */
+  if (!pData->pECM) {
+    return false;
+  }
 
   for (size_t idxCT = 0; idxCT < NUM_CT; idxCT++) {
     pPkt->wattHour[idxCT] = pData->pECM->CT[idxCT].wattHour;
@@ -158,6 +185,7 @@ static void cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
     }
     /* EEPROM_WR_PEND is success - write has been queued */
   }
+  return true;
 }
 
 /*! @brief Calculate the cumulative energy consumption and store if the delta
@@ -191,7 +219,7 @@ static void cumulativeProcess(Emon32Cumulative_t    *pPkt,
 
   /* Store cumulative values if over thresholds or overflow */
   if ((deltaWh >= epDeltaStore) || (deltaPulse >= epDeltaStore) || epOverflow) {
-    cumulativeNVMStore(pPkt, pData, false);
+    (void)cumulativeNVMStore(pPkt, pData, false);
     lastStoredEP.E = ep.E;
     lastStoredEP.P = ep.P;
   }
@@ -259,6 +287,14 @@ void ecmConfigure(void) {
   ecmConfigInit();
 }
 
+static void echoHandle(void) {
+  uint8_t c = configEchoChar();
+  while (c) {
+    putchar_((char)c);
+    c = configEchoChar();
+  }
+}
+
 void ecmDmaCallback(void) {
   ECM_STATUS_t injectStatus;
   ecmDataBufferSwap();
@@ -324,6 +360,16 @@ void emon32ExpanderSetup(void) {
 static void evtKiloHertz(void) {
   uint32_t                 msDelta;
   static volatile uint32_t msLast = 0;
+
+  wdtFeed();
+  tud_task();
+  usbCDCTask();
+
+  /* Process any timer callbacks that are ready */
+  timerProcessPendingCallbacks();
+
+  /* Check for confirmation timeout (30s) */
+  configCheckConfirmationTimeout();
 
   /* Blink LED red for TX_INDICATE_T before going back to green */
   if (txBlink.txIndicate) {
@@ -396,13 +442,44 @@ static void pulseConfigure(void) {
 
 static void rfmConfigure(void) {
   RFMOpt_t rfmOpt = {0};
-  rfmOpt.freq     = (RFM_Freq_t)pConfig->dataTxCfg.rfmFreq;
-  rfmOpt.group    = pConfig->baseCfg.dataGrp;
-  rfmOpt.nodeID   = pConfig->baseCfg.nodeID;
-  rfmOpt.paLevel  = pConfig->dataTxCfg.rfmPwr;
+
+  bool rfmRecv = (RfmUse_t)pConfig->RfmCfg.useRFM == RFM_Rx;
+
+  rfmOpt.freq    = (RFM_Freq_t)pConfig->RfmCfg.rfmFreq;
+  rfmOpt.group   = pConfig->baseCfg.dataGrp;
+  rfmOpt.nodeID  = pConfig->baseCfg.nodeID;
+  rfmOpt.paLevel = pConfig->RfmCfg.rfmPwr;
+  rfmOpt.spyRx   = rfmRecv;
 
   if (rfmInit(&rfmOpt)) {
     rfmSetAESKey("89txbe4p8aik5kt3"); /* Default OEM AES key */
+    if (rfmRecv) {
+      rfmSetSpy(true);
+      rfmRxStart();
+    }
+  }
+}
+
+static void rfmReceive(void) {
+  const RfmUse_t rf = (RfmUse_t)pConfig->RfmCfg.useRFM;
+  if ((rf == RFM_Rx) && rfmRxDone()) {
+    uint8_t    rxData[RFM_BUFFER_SIZE];
+    char       txBuffer[128];
+    RFMRxPkt_t rxPkt = {.dataLen = 0, .senderID = 0, .rxData = rxData};
+    rfmRxData(&rxPkt);
+
+    rfmRxStart();
+
+    /* Only attempt to decode 12/14 bytes (TH2 and TH3 respectively) */
+    if (rxPkt.dataLen == 12u || rxPkt.dataLen == 14u) {
+      const DataPackOpts_t opts = {.bufSize        = 128u,
+                                   .json           = pConfig->baseCfg.useJson,
+                                   .serialLogLevel = 0u,
+                                   .pChsActive     = NULL};
+
+      dataPackSerialRF(&rxPkt, txBuffer, &opts);
+      serialPuts(txBuffer);
+    }
   }
 }
 
@@ -661,7 +738,7 @@ static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
     chsActive.analog = pConfig->opaCfg[2].opaActive;
   }
 
-  const RfmUse_t rf = (RfmUse_t)pConfig->dataTxCfg.useRFM;
+  const RfmUse_t rf = (RfmUse_t)pConfig->RfmCfg.useRFM;
 
   if (rf == RFM_Tx) {
     /* Always send CT1-6 */
@@ -693,15 +770,15 @@ static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
     }
 
     if (sercomExtIntfEnabled()) {
-      emon32EventSet(EVT_TX_RFM);
+      emon32EventSet(EVT_RFM_TX);
     }
   }
 
   if (0 != pConfig->baseCfg.logToSerial) {
-    const DataPackOpts_t opts = {.bufSize    = TX_BUFFER_W,
-                                 .json       = pConfig->baseCfg.useJson,
-                                 .serialLog  = pConfig->baseCfg.logToSerial,
-                                 .pChsActive = &chsActive};
+    const DataPackOpts_t opts = {.bufSize        = TX_BUFFER_W,
+                                 .json           = pConfig->baseCfg.useJson,
+                                 .serialLogLevel = pConfig->baseCfg.logToSerial,
+                                 .pChsActive     = &chsActive};
 
     (void)dataPackSerial(pSrc, txBuffer, &opts);
 
@@ -824,16 +901,6 @@ int main(void) {
 
       /* 1 ms timer flag */
       if (evtTake(EVT_TICK_1kHz)) {
-        wdtFeed();
-        tud_task();
-        usbCDCTask();
-
-        /* Process any timer callbacks that are ready */
-        timerProcessPendingCallbacks();
-
-        /* Check for confirmation timeout (30s) */
-        configCheckConfirmationTimeout();
-
         evtKiloHertz();
       }
 
@@ -844,37 +911,20 @@ int main(void) {
 
       /* Pending character(s) in echo queue */
       if (evtTake(EVT_ECHO)) {
-        uint8_t c = configEchoChar();
-        while (c) {
-          putchar_((char)c);
-          c = configEchoChar();
-        }
+        echoHandle();
       }
 
       /* Configuration request to store accumulator values to NVM on demand. */
       if (evtTake(EVT_STORE_ACCUM)) {
-        cumulativeNVMStore(&nvmCumulative, &dataset, false);
-        printf_("> Storing...\r\n");
+        if (cumulativeNVMStore(&nvmCumulative, &dataset, false)) {
+          serialPuts("> Storing...\r\n");
+        } else {
+          serialPuts("> No new data available.");
+        }
       }
 
-      /* Configuration request to clear all accumulator values (energy and
-       * pulse count). The NVM is overwritten with 0s and the index of the
-       * next read/write is reset. Clear the running counters in the main
-       * loop, any residual energy in the dataset, and all pulse counters.
-       */
       if (evtTake(EVT_CLEAR_ACCUM)) {
-        lastStoredEP.E = 0;
-        lastStoredEP.P = 0;
-        /* REVISIT : may need to make this asynchronous as it will take 240 ms
-         * (worst case) to clear the whole area for a 1KB EEPROM.
-         */
-        eepromWLClear();
-        eepromWLReset(sizeof(nvmCumulative));
-        ecmEnergyClear();
-        for (size_t i = 0; i < NUM_OPA; i++) {
-          pulseSetCount(i, 0);
-        }
-        serialPuts("    - Accumulators cleared.\r\n");
+        cumulativeNVMClear();
       }
 
       /* There has been a trigger request externally; the CM buffers will be
@@ -939,7 +989,11 @@ int main(void) {
         txBlink.txIndicate = true;
       }
 
-      if (evtPending(EVT_TX_RFM)) {
+      if (evtTake(EVT_RFM_RX)) {
+        rfmReceive();
+      }
+
+      if (evtPending(EVT_RFM_TX)) {
         /* Progress Tx state machine */
         RFMTxState_t txState = rfmTxAdvance();
 
@@ -951,7 +1005,7 @@ int main(void) {
 
           if (0 == rfmPkts) {
             /* All packets sent */
-            evtClear(EVT_TX_RFM);
+            evtClear(EVT_RFM_TX);
           } else if (rfmPkts & 0x1u) {
             sendPkt = true;
           } else if (rfmPkts & (1u << 1)) {
@@ -976,7 +1030,7 @@ int main(void) {
         } else if (RFM_TX_ABORT == txState) {
           /* RFM module blocked, reset and reconfigure */
           rfmConfigure();
-          evtClear(EVT_TX_RFM);
+          evtClear(EVT_RFM_TX);
         }
       }
 
