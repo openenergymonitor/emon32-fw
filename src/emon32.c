@@ -427,15 +427,17 @@ static void pulseConfigure(void) {
     const bool isOneWire = ('o' == pConfig->opaCfg[i].func);
     const bool isAnalog  = ('a' == pConfig->opaCfg[i].func);
 
-    if (!(isOneWire || isAnalog) && (pConfig->opaCfg[i].opaActive)) {
+    if (!(isOneWire || isAnalog)) {
       pulseCfg->edge    = (PulseEdge_t)pConfig->opaCfg[i].func;
       pulseCfg->grp     = pinsPulse[i][0];
       pulseCfg->pin     = pinsPulse[i][1];
       pulseCfg->periods = pConfig->opaCfg[i].period;
       pulseCfg->puEn    = pConfig->opaCfg[i].puEn;
-      pulseCfg->active  = true;
+      pulseCfg->active  = pConfig->opaCfg[i].opaActive;
 
       pulseInit(i);
+    } else {
+      pulseCfg->active = false;
     }
   }
 }
