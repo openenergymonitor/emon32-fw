@@ -69,13 +69,13 @@ size_t utilUtoa(char *pBuf, uint32_t val, const ITOA_BASE_t base) {
 size_t utilItoa(char *pBuf, int32_t val, const ITOA_BASE_t base) {
   if ((ITOA_BASE10 == base) && (val < 0)) {
     *pBuf = '-';
-    return 1u + utilUtoa(pBuf + 1, (uint32_t)(-val), base);
+    return 1u + utilUtoa(pBuf + 1, 0u - (uint32_t)val, base);
   }
   return utilUtoa(pBuf, (uint32_t)val, base);
 }
 
 ConvUint_t utilAtoui(const char *pBuf, ITOA_BASE_t base) {
-  uint32_t   result = 0;
+  uint64_t   result = 0;
   ConvUint_t conv   = {false, {0}};
 
   /* Empty string should be treated as failure */
@@ -90,6 +90,9 @@ ConvUint_t utilAtoui(const char *pBuf, ITOA_BASE_t base) {
         return conv;
       }
       result = result * 10 + (uint32_t)(*pBuf - '0');
+      if (result > UINT32_MAX) {
+        return conv;
+      }
       pBuf++;
     }
   } else {
@@ -107,11 +110,14 @@ ConvUint_t utilAtoui(const char *pBuf, ITOA_BASE_t base) {
       }
       /* result = result * 16 + digit */
       result = (result << 4) + digit;
+      if (result > UINT32_MAX) {
+        return conv;
+      }
       pBuf++;
     }
   }
 
-  conv.val.u32 = result;
+  conv.val.u32 = (uint32_t)result;
   conv.valid   = true;
   return conv;
 }
@@ -122,9 +128,18 @@ ConvInt_t utilAtoi(const char *pBuf, ITOA_BASE_t base) {
     pBuf++;
   }
 
-  ConvUint_t u    = utilAtoui(pBuf, base);
-  ConvInt_t  conv = {u.valid,
-                     {isNegative ? -(int32_t)u.val.u32 : (int32_t)u.val.u32}};
+  ConvUint_t     u    = utilAtoui(pBuf, base);
+  ConvInt_t      conv = {.valid = false, .val.i32 = 0};
+  const uint32_t limit =
+      isNegative ? (uint32_t)INT32_MAX + 1u : (uint32_t)INT32_MAX;
+  if (u.valid && u.val.u32 <= limit) {
+    conv.valid = true;
+    if (isNegative && u.val.u32 == limit) {
+      conv.val.i32 = INT32_MIN;
+    } else {
+      conv.val.i32 = isNegative ? -(int32_t)u.val.u32 : (int32_t)u.val.u32;
+    }
+  }
   return conv;
 }
 
