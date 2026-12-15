@@ -197,9 +197,9 @@ static void configDefault(void) {
   config.baseCfg.logToSerial  = true;
   config.baseCfg.useJson      = false;
   config.baseCfg.debugSerial  = false;
-  config.dataTxCfg.useRFM     = (uint8_t)RFM_Tx;
-  config.dataTxCfg.rfmPwr     = RFM_PALEVEL_DEF;
-  config.dataTxCfg.rfmFreq    = RFM_FREQ_DEF;
+  config.RfmCfg.useRFM        = (uint8_t)RFM_Tx;
+  config.RfmCfg.rfmPwr        = RFM_PALEVEL_DEF;
+  config.RfmCfg.rfmFreq       = RFM_FREQ_DEF;
 
   for (size_t idxV = 0u; idxV < NUM_V; idxV++) {
     config.voltageCfg[idxV].voltageCal = 100.0f;
@@ -650,7 +650,7 @@ static void configureBackup(void) {
   /* {board_config} dict */
   utilFtoa(strBuf, config.baseCfg.reportTime);
   printf_("\"board_config\":{\"rfmFreq\":%d,\"f_mains\":%d,\"t_report\":%s},",
-          config.dataTxCfg.rfmFreq, config.baseCfg.mainsFreq, strBuf);
+          config.RfmCfg.rfmFreq, config.baseCfg.mainsFreq, strBuf);
 
   printf_("\"assumedV\":%d,", config.baseCfg.assumedVrms);
   /* {v_config} list of dicts */
@@ -1037,7 +1037,6 @@ static bool configureOPA(void) {
     printSettingOPA(ch, false);
     return true;
   }
-  config.opaCfg[ch].opaActive = true;
 
   /* Check for the function. Must be a valid type and if a pulse must also have
    * a hysteresis period applied. */
@@ -1102,7 +1101,8 @@ static bool configureOPA(void) {
     emon32EventSet(EVT_SMP_CFG_START);
   }
 
-  config.opaCfg[ch].func = func;
+  config.opaCfg[ch].opaActive = true;
+  config.opaCfg[ch].func      = func;
   printSettingOPA(ch, false);
   return true;
 }
@@ -1135,8 +1135,8 @@ static bool configureNodeID(void) {
 }
 
 static void configureReconfigureAll(void) {
-  rfmSetFrequency(config.dataTxCfg.rfmFreq);
-  rfmSetPowerLevel(config.dataTxCfg.rfmPwr);
+  rfmSetFrequency(config.RfmCfg.rfmFreq);
+  rfmSetPowerLevel(config.RfmCfg.rfmPwr);
 
   config.baseCfg.reportCycles =
       configTimeToCycles(config.baseCfg.reportTime, config.baseCfg.mainsFreq);
@@ -1178,11 +1178,16 @@ static bool configureRFEnable(void) {
     return false;
   }
 
-  config.dataTxCfg.useRFM = conv.val.u8;
-  RfmUse_t rfm            = (RfmUse_t)conv.val.u8;
+  config.RfmCfg.useRFM = conv.val.u8;
+  RfmUse_t rfm         = (RfmUse_t)conv.val.u8;
   printf_("RF = %s\r\n", (rfm == RFM_OFF)  ? "off"
                          : (rfm == RFM_Tx) ? "tx"
                                            : "rx");
+
+  rfmSetSpy(rfm == RFM_Rx);
+  if (rfm == RFM_Rx) {
+    rfmRxStart();
+  }
 
   return true;
 }
@@ -1200,17 +1205,17 @@ static bool configureRF433(void) {
   }
 
   /* Only applies to 433 MHz ISM band */
-  if (!((config.dataTxCfg.rfmFreq == 2) || (config.dataTxCfg.rfmFreq == 3))) {
+  if (!((config.RfmCfg.rfmFreq == 2) || (config.RfmCfg.rfmFreq == 3))) {
     serialPutsError("RF 433 only applies to 433 MHz band.");
     return false;
   }
 
-  config.dataTxCfg.rfmFreq = conv.val.u32 ? 2 : 3;
+  config.RfmCfg.rfmFreq = conv.val.u32 ? 2 : 3;
 
   serialPuts("rfBand = ");
   printSettingRFFreq(false);
   serialPuts(" MHz\r\n");
-  rfmSetFrequency(config.dataTxCfg.rfmFreq);
+  rfmSetFrequency(config.RfmCfg.rfmFreq);
   return true;
 }
 
@@ -1231,9 +1236,9 @@ static bool configureRFPower(void) {
     return false;
   }
 
-  config.dataTxCfg.rfmPwr = convU.val.u8;
+  config.RfmCfg.rfmPwr = convU.val.u8;
   printf_("rfPower = %lu\r\n", convU.val.u32);
-  rfmSetPowerLevel(config.dataTxCfg.rfmPwr);
+  rfmSetPowerLevel(config.RfmCfg.rfmPwr);
   return true;
 }
 
@@ -1429,7 +1434,7 @@ static void printSettingOPA(const size_t ch, bool fromNvm) {
 static void printSettingRF(bool fromNvm) {
   Emon32Config_t *pCfg = fromNvm ? &config_nvm : &config;
 
-  const RfmUse_t rfCfg = (RfmUse_t)pCfg->dataTxCfg.useRFM;
+  const RfmUse_t rfCfg = (RfmUse_t)pCfg->RfmCfg.useRFM;
 
   printf_("RF = %s, ",
           (rfCfg == RFM_OFF) ? "off" : ((rfCfg == RFM_Tx) ? "tx" : "rx"));
@@ -1438,14 +1443,14 @@ static void printSettingRF(bool fromNvm) {
   serialPuts(" MHz, ");
   printf_("rfGroup = %d, ", pCfg->baseCfg.dataGrp);
   printf_("rfNode = %d, ", pCfg->baseCfg.nodeID);
-  printf_("rfPower = %d, ", pCfg->dataTxCfg.rfmPwr);
+  printf_("rfPower = %d, ", pCfg->RfmCfg.rfmPwr);
   serialPuts("rfFormat = LowPowerLabs\r\n");
 }
 
 static void printSettingRFFreq(bool fromNvm) {
   Emon32Config_t *pCfg = fromNvm ? &config_nvm : &config;
 
-  switch (pCfg->dataTxCfg.rfmFreq) {
+  switch (pCfg->RfmCfg.rfmFreq) {
   case 0:
     serialPuts("868");
     break;
@@ -1555,10 +1560,10 @@ static void printSettingsHR(bool fromNvm) {
   serialPuts("Data log time (s):         ");
   putFloat(pCfg->baseCfg.reportTime, 0);
   serialPuts("\r\nData transmission:         ");
-  if (pCfg->dataTxCfg.useRFM) {
+  if (pCfg->RfmCfg.useRFM) {
     serialPuts("RFM69, ");
     printSettingRFFreq(fromNvm);
-    printf_(" MHz @ %ddBm\r\n", (-18 + pCfg->dataTxCfg.rfmPwr));
+    printf_(" MHz @ %ddBm\r\n", (-18 + pCfg->RfmCfg.rfmPwr));
     printf_("  - Data group:            %d\r\n", pCfg->baseCfg.dataGrp);
     printf_("  - Node ID:               %d\r\n", pCfg->baseCfg.nodeID);
   }
