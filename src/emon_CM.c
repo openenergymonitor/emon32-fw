@@ -250,7 +250,11 @@ void ecmConfigInit(void) {
   /* Configure each CT channel and load the initial Wh value from NVM. */
   for (size_t i = 0; i < NUM_CT; i++) {
     configChannelCT(i);
-    datasetProc.CT[i].wattHour = ecmCfg.ctCfg[i].wattHourInit;
+
+    /* Only restore Wh accumulator at first init. */
+    if (!initDone) {
+      datasetProc.CT[i].wattHour = ecmCfg.ctCfg[i].wattHourInit;
+    }
   }
 
   initDone = true;
