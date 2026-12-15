@@ -932,8 +932,11 @@ ECMDataset_t *ecmProcessSet(void) {
       residualEnergy[idxCT] = qfp_fsub(energyNow, qfp_int2float(whNow * 3600));
 
     } else {
-      /* Zero all values otherwise */
-      (void)memset(&datasetProc.CT[idxCT], 0, sizeof(*datasetProc.CT));
+      /* Zero otherwise, but keep wattHour so it is retained even if disabled */
+      datasetProc.CT[idxCT].apparentPower = 0;
+      datasetProc.CT[idxCT].pf            = 0;
+      datasetProc.CT[idxCT].realPower     = 0;
+      datasetProc.CT[idxCT].rmsI          = 0;
     }
   }
 
