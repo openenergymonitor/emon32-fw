@@ -1702,8 +1702,8 @@ static void saveToNVM(void) {
   }
 
   if (unsavedChange) {
-    memcpy(&config_nvm, &config, sizeof(config));
     config.crc16_ccitt = calcCRC16_ccitt(&config, (sizeof(config) - 2));
+    memcpy(&config_nvm, &config, sizeof(config));
 
     serialPuts("> Saving configuration to NVM... ");
     eepromInitConfig(&config, sizeof(config));
