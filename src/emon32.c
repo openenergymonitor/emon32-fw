@@ -219,9 +219,10 @@ static void cumulativeProcess(Emon32Cumulative_t    *pPkt,
 
   /* Store cumulative values if over thresholds or overflow */
   if ((deltaWh >= epDeltaStore) || (deltaPulse >= epDeltaStore) || epOverflow) {
-    (void)cumulativeNVMStore(pPkt, pData, false);
-    lastStoredEP.E = ep.E;
-    lastStoredEP.P = ep.P;
+    if (cumulativeNVMStore(pPkt, pData, false)) {
+      lastStoredEP.E = ep.E;
+      lastStoredEP.P = ep.P;
+    }
   }
 }
 
