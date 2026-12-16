@@ -352,7 +352,7 @@ void eepromInitBlock(uint32_t startAddr, const uint32_t val, size_t n) {
   }
 }
 
-void eepromInitConfig(const void *pSrc, const size_t n) {
+bool eepromInitConfig(const void *pSrc, const size_t n) {
   /* Write the first line and wait, then loop through until all n bytes have
    * been written.
    */
@@ -361,18 +361,23 @@ void eepromInitConfig(const void *pSrc, const size_t n) {
 
   wrStatus = eepromWrite(0, p, n);
   if ((wrStatus != EEPROM_WR_PEND) && (wrStatus != EEPROM_WR_COMPLETE)) {
-    return; /* Write failed immediately */
+    return false; /* Write failed immediately */
   }
 
   /* Wait for write to complete with proper delays (like eepromWriteWL) */
   while (EEPROM_WR_COMPLETE != wrStatus) {
     timerDelay_us(EEPROM_WR_TIME);
     wrStatus = eepromWrite(0, 0, 0);
+    if (EEPROM_WR_FAIL == wrStatus) {
+      return false;
+    }
   }
 
   /* Wait for final EEPROM internal write cycle to complete (per datasheet: 5ms
    * max) */
   timerDelay_us(EEPROM_WR_TIME);
+
+  return true;
 }
 
 bool eepromRead(uint32_t addr, void *pDst, size_t n) {
@@ -862,9 +867,9 @@ eepromWrStatus_t eepromWriteWL(const void *pPktWr) {
 
   addrWr = EEPROM_WL_OFFSET + (wlIdxNxtWr * wlBlkSize);
 
-  /* Write the header followed by the data */
+  /* Write the data followed by the header */
   do {
-    wrStatus = eepromWrite(addrWr, &header, sizeof(header));
+    wrStatus = eepromWrite((addrWr + sizeof(header)), pPktWr, wlData_n);
     if (wrStatus == EEPROM_WR_TOO_SOON) {
       timerDelay_us(EEPROM_WR_TIME);
     }
@@ -879,10 +884,12 @@ eepromWrStatus_t eepromWriteWL(const void *pPktWr) {
     wrStatus = eepromWrite(0, 0, 0);
   }
 
+  /* Wait for EEPROM internal write cycle to complete (per datasheet: 5ms max)
+   */
   timerDelay_us(EEPROM_WR_TIME);
 
   do {
-    wrStatus = eepromWrite((addrWr + sizeof(header)), pPktWr, wlData_n);
+    wrStatus = eepromWrite(addrWr, &header, sizeof(header));
     if (wrStatus == EEPROM_WR_TOO_SOON) {
       timerDelay_us(EEPROM_WR_TIME);
     }
@@ -893,8 +900,6 @@ eepromWrStatus_t eepromWriteWL(const void *pPktWr) {
     wrStatus = eepromWrite(0, 0, 0);
   }
 
-  /* Wait for EEPROM internal write cycle to complete (per datasheet: 5ms max)
-   */
   timerDelay_us(EEPROM_WR_TIME);
 
   /* Once all blocks with the same "valid" byte have been written out,

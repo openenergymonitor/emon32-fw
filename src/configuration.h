@@ -78,7 +78,7 @@ typedef struct __attribute__((__packed__)) OneWireAddr_ {
 typedef struct __attribute__((__packed__)) Emon32Config_ {
   uint32_t           key;
   BaseCfg_t          baseCfg;
-  DataTxCfg_t        dataTxCfg;
+  DataTxCfg_t        RfmCfg;
   VoltageCfgPacked_t voltageCfg[NUM_V];
   CTCfgPacked_t      ctCfg[NUM_CT + CT_RES];
   OpaCfgPacked_t     opaCfg[NUM_OPA];

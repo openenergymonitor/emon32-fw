@@ -1699,13 +1699,16 @@ static void saveToNVM(void) {
 
   if (unsavedChange) {
     config.crc16_ccitt = calcCRC16_ccitt(&config, (sizeof(config) - 2));
-    memcpy(&config_nvm, &config, sizeof(config));
 
     serialPuts("> Saving configuration to NVM... ");
-    eepromInitConfig(&config, sizeof(config));
-    serialPuts("Done!\r\n");
+    if (eepromInitConfig(&config, sizeof(config))) {
+      serialPuts("Done!\r\n");
+      memcpy(&config_nvm, &config, sizeof(config));
+      unsavedChange = false;
+    } else {
+      serialPuts("Failed.\r\n");
+    }
 
-    unsavedChange = false;
   } else {
     serialPuts("> No changes to save.\r\n");
   }

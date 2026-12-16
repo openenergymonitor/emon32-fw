@@ -37,8 +37,9 @@ void eepromInitBlock(uint32_t startAddr, const uint32_t val, size_t n);
 /*! @brief Store values at address 0
  *  @param [in] pSrc : pointer to the data source
  *  @param [in] n : number of bytes to write
+ *  @return true if successful, false otherwise.
  */
-void eepromInitConfig(const void *pSrc, const size_t n);
+bool eepromInitConfig(const void *pSrc, const size_t n);
 
 /*! @brief Read data from EEPROM
  *  @param [in] addr : base address of EEPROM read
