@@ -774,13 +774,9 @@ static bool configureLineFrequency(void) {
   }
 
   config.baseCfg.mainsFreq = convU.val.u8;
-
-  /* Recalculate all CT interpolation values */
-  ECMCfg_t *ecmCfg  = ecmConfigGet();
-  ecmCfg->mainsFreq = convU.val.u8;
-  for (size_t i = 0; i < NUM_CT; i++) {
-    ecmConfigChannel(i + NUM_V);
-  }
+  config.baseCfg.reportCycles =
+      configTimeToCycles(config.baseCfg.reportTime, config.baseCfg.mainsFreq);
+  ecmConfigure();
   ecmFlush();
 
   printf_("> Mains frequency set to: %d\r\n", config.baseCfg.mainsFreq);
