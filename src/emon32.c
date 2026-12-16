@@ -34,11 +34,6 @@
 #include "printf.h"
 #include "qfplib-m0-full.h"
 
-typedef struct EPAccum_ {
-  int32_t  E; /* Energy */
-  uint32_t P; /* Pulse */
-} EPAccum_t;
-
 typedef struct TxBlink_ {
   bool     txIndicate; /* Tx in progress */
   uint32_t timeBlink;  /* Time to blink LED for */
@@ -50,7 +45,6 @@ typedef struct TxBlink_ {
 
 static volatile uint32_t evtPend       = 0;
 AssertInfo_t             g_assert_info = {0};
-static EPAccum_t         lastStoredEP  = {0};
 static TxBlink_t         txBlink       = {0};
 Emon32Config_t          *pConfig       = 0;
 
@@ -82,7 +76,6 @@ static uint32_t ssd1306Setup(void);
 static void     tempReadEvt(Emon32Dataset_t *pData, const uint32_t numT);
 static void     tempSample(const uint32_t numTempSensors);
 static uint32_t tempSetup(Emon32Dataset_t *pData);
-static void     totalEnergy(const Emon32Dataset_t *pData, EPAccum_t *pAcc);
 static void     transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt);
 static void     ucSetup(void);
 static void     waitWithUSB(uint32_t t_ms);
@@ -97,9 +90,6 @@ static void cumulativeNVMClear(void) {
    * next read/write is reset. Clear the running counters in the main
    * loop, any residual energy in the dataset, and all pulse counters.
    */
-
-  lastStoredEP.E = 0;
-  lastStoredEP.P = 0;
 
   eepromWLClear();
   eepromWLReset(sizeof(Emon32Cumulative_t));
@@ -142,9 +132,6 @@ static void cumulativeNVMLoad(Emon32Cumulative_t *pPkt,
     pData->pulseCnt[idxPulse] = pulse;
     totalP += pulse;
   }
-
-  lastStoredEP.E = totalWh;
-  lastStoredEP.P = totalP;
 }
 
 /*! @brief Store cumulative energy and pulse values
@@ -179,9 +166,11 @@ static bool cumulativeNVMStore(Emon32Cumulative_t    *pPkt,
       /* Previous async write still in progress - this is expected occasionally
        */
       debugPuts("EEPROM async write skipped (busy)\r\n");
+      return false;
     } else if (status == EEPROM_WR_FAIL) {
       /* Failed to start async write - callback queue full or other error */
       debugPuts("EEPROM async write failed!\r\n");
+      return false;
     }
     /* EEPROM_WR_PEND is success - write has been queued */
   }
@@ -200,28 +189,40 @@ static void cumulativeProcess(Emon32Cumulative_t    *pPkt,
   EMON32_ASSERT(pPkt);
   EMON32_ASSERT(pData);
 
-  EPAccum_t ep = {0};
-  totalEnergy(pData, &ep);
+  int32_t         E[NUM_CT]          = {0};
+  static int32_t  ELast[NUM_CT]      = {0};
+  static uint32_t pulseLast[NUM_OPA] = {0};
 
-  /* Catch overflow of energy. This corresponds to ~2 GWh(!), so unlikely to
-   * but handle safely.
-   */
-  const uint32_t absE     = (uint32_t)labs(ep.E);
-  const uint32_t absELast = (uint32_t)labs(lastStoredEP.E);
+  bool store = false;
 
-  const bool epOverflow =
-      ((absE + absELast) > INT32_MAX) || (ep.P < lastStoredEP.P);
+  for (size_t i = 0; i < NUM_CT; i++) {
+    E[i]          = pData->pECM->CT[i].wattHour;
+    int64_t delta = (int64_t)E[i] - (int64_t)ELast[i];
+    if (delta < 0) {
+      delta = -delta;
+    }
 
-  /* Treat 1 pulse == 1 Wh; not true in general case but reasonable criterion
-   * for storage threshold. */
-  const uint32_t deltaPulse = ep.P - lastStoredEP.P;
-  const uint32_t deltaWh    = absE - absELast;
+    if (delta >= (int64_t)epDeltaStore) {
+      store = true;
+    }
+  }
 
-  /* Store cumulative values if over thresholds or overflow */
-  if ((deltaWh >= epDeltaStore) || (deltaPulse >= epDeltaStore) || epOverflow) {
+  for (size_t i = 0; i < NUM_OPA; i++) {
+    uint32_t p     = pData->pulseCnt[i];
+    uint32_t delta = p - pulseLast[i];
+    if (delta >= epDeltaStore) {
+      store = true;
+    }
+  }
+
+  if (store) {
     if (cumulativeNVMStore(pPkt, pData, false)) {
-      lastStoredEP.E = ep.E;
-      lastStoredEP.P = ep.P;
+      for (size_t i = 0; i < NUM_CT; i++) {
+        ELast[i] = E[i];
+      }
+      for (size_t i = 0; i < NUM_OPA; i++) {
+        pulseLast[i] = pData->pulseCnt[i];
+      }
     }
   }
 }
@@ -698,25 +699,6 @@ static uint32_t tempSetup(Emon32Dataset_t *pData) {
   }
 
   return numTempSensors;
-}
-
-/*! @brief Total energy across all CTs
- *  @param [in] pData : pointer to data setup
- *  @param [out] pAcc : pointer to E/P accumulator
- */
-static void totalEnergy(const Emon32Dataset_t *pData, EPAccum_t *pAcc) {
-  EMON32_ASSERT(pData);
-  EMON32_ASSERT(pAcc);
-
-  pAcc->E = 0;
-  pAcc->P = 0;
-
-  for (size_t idxCT = 0; idxCT < NUM_CT; idxCT++) {
-    pAcc->E += pData->pECM->CT[idxCT].wattHour;
-  }
-  for (size_t idxPulse = 0; idxPulse < NUM_OPA; idxPulse++) {
-    pAcc->P += pData->pulseCnt[idxPulse];
-  }
 }
 
 static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
