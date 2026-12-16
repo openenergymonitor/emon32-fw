@@ -778,11 +778,9 @@ ECMDataset_t *ecmProcessSet(void) {
   const uint64_t numSamplesSqr = usqr64(numSamples);
   rms.numSamples               = numSamples;
 
-  /* Choose if using the assumed time, or cycle locked real time */
-  const uint32_t t_dividend =
-      useAssumedV ? ecmCfg.reportTime_us : accumProcessing->tDelta_us;
-  const float timeTotal = qfp_fdiv(qfp_uint2float(t_dividend), 1000000.0f);
-  datasetProc.wallTime  = timeTotal;
+  const uint32_t t_dividend = accumProcessing->tDelta_us;
+  const float    timeTotal  = qfp_fdiv(qfp_uint2float(t_dividend), 1000000.0f);
+  datasetProc.wallTime      = timeTotal;
 
   for (size_t idxV = 0; idxV < NUM_V; idxV++) {
     if (channelActive[idxV]) {
