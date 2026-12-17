@@ -352,13 +352,35 @@ uint32_t ds18b20InitSensors(const DS18B20_conf_t *pCfg) {
 void ds18b20MapSensors(const uint64_t *pAddr) {
   /* Default to physical == logical index. If a matching saved address is found,
    * then swap the remapping indices */
-  for (uint8_t i = 0; i < TEMP_MAX_ONEWIRE; i++) {
+
+  for (size_t i = 0; i < TEMP_MAX_ONEWIRE; i++) {
     devRemap[i] = i;
-    for (uint8_t j = 0; j < TEMP_MAX_ONEWIRE; j++) {
+  }
+
+  bool filled[TEMP_MAX_ONEWIRE]  = {0};
+  bool matched[TEMP_MAX_ONEWIRE] = {0};
+
+  /* Map saved sensors in found order to logical position */
+  for (size_t i = 0; i < TEMP_MAX_ONEWIRE; i++) {
+    for (size_t j = 0; j < TEMP_MAX_ONEWIRE; j++) {
       if ((devTableAddr[i] == pAddr[j]) && (0x28 == (uint8_t)devTableAddr[i])) {
-        devRemap[j] = devRemap[i];
         devRemap[i] = j;
+        matched[i]  = true;
+        filled[j]   = true;
         break;
+      }
+    }
+  }
+
+  /* Map any unsaved sensors to remaining free positions. */
+  for (size_t i = 0; i < TEMP_MAX_ONEWIRE; i++) {
+    if ((0x28 == (uint8_t)devTableAddr[i]) && !matched[i]) {
+      for (size_t j = 0; j < TEMP_MAX_ONEWIRE; j++) {
+        if (!filled[j]) {
+          devRemap[i] = j;
+          filled[j]   = true;
+          break;
+        }
       }
     }
   }
