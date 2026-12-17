@@ -3,6 +3,10 @@
 > [!NOTE]
 > Only changes between tags will be described here. Changes are sorted by descending time.
 
+## v1.2.1
+
+- Add manifest in CI for build information. No functional change.
+
 ## v1.2.0
 
 - Added frequency monitoring.
