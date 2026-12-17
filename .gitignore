@@ -8,6 +8,7 @@
 *.tgz
 bin/emon32*
 bin/combined*
+bin/manifest.json
 bin/bootloaders/flash-combined-uartboot-and-firmware/*.elf
 build*/
 cm-test-sine.csv

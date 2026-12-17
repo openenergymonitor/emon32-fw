@@ -26,11 +26,19 @@ jobs:
               run: |
                 make -j
 
+            - name: Write release manifest
+              run: |
+                python3 scripts/release_manifest.py bin/emon32-*.bin \
+                  --version "${{ github.ref_name }}" \
+                  --repo "${{ github.repository }}" > bin/manifest.json
+
             - name: Archive build artifacts
               uses: actions/upload-artifact@v4
               with:
                 name: firmware-${{ github.ref_name }}
-                path: bin/emon32*.*
+                path: |
+                  bin/emon32*.*
+                  bin/manifest.json
 
             - name: Create GitHub release and upload assets
               uses: softprops/action-gh-release@v2
@@ -39,5 +47,6 @@ jobs:
                 name: ${{ github.ref_name }}
                 files: |
                   bin/emon32*.*
+                  bin/manifest.json
               env:
                 GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
