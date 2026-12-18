@@ -1,5 +1,7 @@
 #pragma once
 
+#define RFM_BUFFER_SIZE 64u
+
 typedef enum RFM_Freq_ {
   RFM_FREQ_868MHz,
   RFM_FREQ_915MHz,
@@ -8,11 +10,18 @@ typedef enum RFM_Freq_ {
 } RFM_Freq_t;
 
 typedef struct RFMOpt_ {
-  RFM_Freq_t freq;
-  uint8_t    group;
-  uint8_t    nodeID;
-  uint8_t    paLevel;
+  RFM_Freq_t freq;    /* Centre frequency */
+  uint8_t    group;   /* Network group ID */
+  uint8_t    nodeID;  /* Node ID */
+  uint8_t    paLevel; /* Power level */
+  bool       spyRx;   /* Listen for all messages on network */
 } RFMOpt_t;
+
+typedef struct RFMRxPkt_ {
+  uint8_t  senderID; /* Node ID received from. */
+  uint8_t  dataLen;  /* Number of received bytes. */
+  uint8_t *rxData;   /* Received data. */
+} RFMRxPkt_t;
 
 typedef enum RFMSend_ {
   RFM_NO_INIT,            /* RFM not initialised */
@@ -43,10 +52,19 @@ uint8_t *rfmGetBuffer(void);
  */
 bool rfmInit(const RFMOpt_t *pOpt);
 
-/*! @brief Advance the RFM Tx state machine
- *  @return the state which the state machine is in
+/*! @brief Fetches data from RFM packet
+ *  @param [out] pDst : pointer to Rx packet buffer
  */
-RFMTxState_t rfmTxAdvance(void);
+void rfmRxData(RFMRxPkt_t *pDst);
+
+/*! @brief Indicates if a packet has been received (receiveDone in LPL)
+ *  @return true if packet is present, false otherwise
+ */
+bool rfmRxDone(void);
+
+/*! @brief Starts the RFM's Rx channel
+ */
+void rfmRxStart(void);
 
 /*! @brief Send data through the RFM69
  *  @param [in] n : number of bytes to be sent
@@ -79,3 +97,13 @@ void rfmSetGroupID(const uint8_t grpID);
  *  @param [in] paLevel : power level
  */
 void rfmSetPowerLevel(const uint8_t paLevel);
+
+/*! @brief Sets the Rx spy flag
+ *  @param [in] spy : true to Rx any, false otherwise
+ */
+void rfmSetSpy(const bool spy);
+
+/*! @brief Advance the RFM Tx state machine
+ *  @return the state which the state machine is in
+ */
+RFMTxState_t rfmTxAdvance(void);

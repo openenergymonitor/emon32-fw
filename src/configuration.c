@@ -3,6 +3,7 @@
 
 #include "emon32_assert.h"
 
+#include "driver_EIC.h"
 #include "driver_SERCOM.h"
 #include "driver_TIME.h"
 
@@ -1182,7 +1183,10 @@ static bool configureRFEnable(void) {
 
   rfmSetSpy(rfm == RFM_Rx);
   if (rfm == RFM_Rx) {
+    eicExtIntClrEn(EXTINT_RFM_REQ);
     rfmRxStart();
+  } else {
+    eicExtIntDis(EXTINT_RFM_REQ);
   }
 
   return true;

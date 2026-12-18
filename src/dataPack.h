@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "emon32.h"
+#include "periph_rfm69.h"
 
 typedef struct CHActive_ {
   bool V[NUM_V];
@@ -16,7 +17,7 @@ typedef struct DataPackOpts_ {
   CHActive_t *pChsActive;
   size_t      bufSize;
   bool        json;
-  uint8_t     serialLog;
+  uint8_t     serialLogLevel;
 } DataPackOpts_t;
 
 typedef enum PackedRange_ {
@@ -24,6 +25,15 @@ typedef enum PackedRange_ {
   PACKED_TEMP_PULSE,
   PACKED_CT7_12,
 } PackedRange_t;
+
+/*! @brief Packs emonTH2 or emonTH3 data into serial format.
+ *  @param [in] pData : pointer to the TH2/3 data.
+ *  @param [out] pDst : pointer to the destination buffer.
+ *  @param [in] pOpts : pointer to the options struct.
+ *  @return the number of characters that would be packed.
+ */
+size_t dataPackSerialRF(const RFMRxPkt_t *pData, char *pDst,
+                        const DataPackOpts_t *pOpts);
 
 /*! @brief Packs the emon_CM packet into serial format.
  *         Returns the number of characters that would have been packed,
@@ -33,7 +43,7 @@ typedef enum PackedRange_ {
  *  @param [in] pData : pointer to the raw data
  *  @param [out] pDst : pointer to the destination buffer
  *  @param [in] pOpts : pointer to the options struct
- *  @return the number of the characters that would be packed
+ *  @return the number of characters that would be packed.
  */
 size_t dataPackSerial(const Emon32Dataset_t *pData, char *pDst,
                       const DataPackOpts_t *pOpts);

@@ -3,6 +3,21 @@
 > [!NOTE]
 > Only changes between tags will be described here. Changes are sorted by descending time.
 
+## v1.3.0
+
+- RFM Rx mode allows Tx6 to act as OEM base.
+- Correct mapping of saved DS18B20 to logical position.
+- Disabled CT no longer clears Wh accumulated.
+- Saved Wh used only on first CM setup.
+- Reject integers greater than 32b size.
+- Correctly disable inactive pulse inputs.
+- Correct activation of OPA inputs.
+- Saved voltage phase is loaded.
+- Changing mains frequency updates report time.
+- Accumulators saved based on each channel.
+- Manual report trigger uses correct time period.
+- More robust handling of NVM errors.
+
 ## v1.2.1
 
 - Add manifest in CI for build information. No functional change.

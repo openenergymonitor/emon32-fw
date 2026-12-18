@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "board_def.h"
+#include "driver_EIC.h"
 #include "driver_SERCOM.h"
 #include "driver_TIME.h"
 #include "emon32_samd.h"
@@ -14,7 +15,6 @@
 #define RFM_MODE_READY_TIMEOUT_MS  25u
 #define RFM_TX_COMPLETE_TIMEOUT_MS 100u
 #define RFM_MAX_PACKET_LEN         66u
-#define RFM_BUFFER_SIZE            64u
 #define RFM_FIXED_PEER_ID          5u
 #define RFM_PACKET_HEADER_LEN      3u
 
@@ -44,8 +44,6 @@ static void      rfmPacketHandler(void); /* LPL: interruptHandler */
 static uint8_t   rfmReadReg(const uint8_t addr);
 static int16_t   rfmReadRSSI(void);
 static void      rfmReset(void);
-static void      rfmRxBegin(void); /* LPL: receiveBegin */
-static bool      rfmRxDone(void);  /* LPL: receiveDone */
 static void      rfmRxRestart(void);
 static RFMSend_t rfmSendPacket(void);
 static bool      rfmSetMode(RFMMode_t mode);
@@ -64,8 +62,10 @@ static RFMTx_t       rfmTx                      = {0};
 static RFMTxState_t  rfmTxState                 = RFM_TX_IDLE;
 static uint8_t       rxData[RFM_BUFFER_SIZE]    = {0};
 static volatile bool rxRdy                      = false;
-static const Pin_t   rst                        = {GRP_RFM_INTF, PIN_RFM_RST};
-static const Pin_t   sel = {GRP_SERCOM_SPI, PIN_SPI_RFM_SS};
+static bool          spyRx                      = false;
+
+static const Pin_t rst = {GRP_RFM_INTF, PIN_RFM_RST};
+static const Pin_t sel = {GRP_SERCOM_SPI, PIN_SPI_RFM_SS};
 
 static bool rfmAckRecv(uint16_t fromId) {
   if (timerMicrosDelta(rfmTx.tSPI_us) > RFM_POLL_INTERVAL_US) {
@@ -137,6 +137,7 @@ static void rfmPacketHandler(void) {
       (rfmReadReg(REG_IRQFLAGS2) & RFM_IRQFLAGS2_PAYLOADREADY)) {
 
     (void)rfmSetMode(RFM69_MODE_STANDBY);
+
     spiSelect(sel);
     spiTx(REG_FIFO & 0x7F);
     rfmRx.payloadLen = spiRx();
@@ -151,12 +152,14 @@ static void rfmPacketHandler(void) {
     rfmRx.targetID |= (ctl & 0x0C) << 6;
     rfmRx.senderID |= (ctl & 0x03) << 8;
 
-    if (!(address == rfmRx.targetID ||
+    if (!(spyRx || address == rfmRx.targetID ||
           RFM69_BROADCAST_ADDR == rfmRx.targetID) ||
         (rfmRx.payloadLen < 3)) {
       rfmRx.payloadLen = 0;
       spiDeSelect(sel);
-      rfmRxBegin();
+
+      rfmRxStart();
+      eicExtIntClrEn(EXTINT_RFM_REQ);
       return;
     }
 
@@ -169,6 +172,8 @@ static void rfmPacketHandler(void) {
     }
     spiDeSelect(sel);
     rxData[rfmRx.dataLen] = 0;
+
+    eicExtIntClrEn(EXTINT_RFM_REQ);
     (void)rfmSetMode(RFM69_MODE_RX);
   }
   rfmRx.rxRSSI = rfmReadRSSI();
@@ -260,7 +265,8 @@ static void rfmReset(void) {
   timerDelay_ms(6);
 }
 
-static void rfmRxBegin(void) {
+void rfmRxStart(void) {
+
   memset(&rfmRx, 0, sizeof(rfmRx));
   // Avoids Rx deadlocks
   if (rfmReadReg(REG_IRQFLAGS2) & RFM_IRQFLAGS2_PAYLOADREADY) {
@@ -272,7 +278,13 @@ static void rfmRxBegin(void) {
   (void)rfmSetMode(RFM69_MODE_RX);
 }
 
-static bool rfmRxDone(void) {
+void rfmRxData(RFMRxPkt_t *pDst) {
+  pDst->senderID = rfmRx.senderID;
+  pDst->dataLen  = rfmRx.dataLen;
+  memcpy(pDst->rxData, rxData, rfmRx.dataLen);
+}
+
+bool rfmRxDone(void) {
 
   rfmPacketHandler();
 
@@ -281,7 +293,7 @@ static bool rfmRxDone(void) {
     return true;
   }
 
-  rfmRxBegin();
+  rfmRxStart();
   return false;
 }
 
@@ -368,6 +380,8 @@ bool rfmInit(const RFMOpt_t *pOpt) {
 
   initDone   = false;
   rfmTxState = RFM_TX_IDLE;
+
+  spyRx = pOpt->spyRx;
 
   uint8_t band[3];
   rfmFreqToBand(pOpt->freq, band);
@@ -473,6 +487,8 @@ void rfmSetAddress(const uint8_t addr) {
   address = addr;
   rfmWriteReg(REG_NODEADRS, addr);
 }
+
+void rfmSetSpy(const bool spy) { spyRx = spy; }
 
 RFMTxState_t rfmTxAdvance(void) {
   switch (rfmTxState) {

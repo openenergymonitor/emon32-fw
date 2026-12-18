@@ -214,6 +214,7 @@
 #define GRP_RFM_INTF    GRP_PINB
 #define PIN_RFM_IRQ     14u
 #define PMUX_RFM_IRQ    PORT_PMUX_PMUXE_A
+#define EXTINT_RFM_REQ  14u
 #define PIN_RFM_RST     15u
 #define RFM_RETRIES     4u
 #define RFM_TIMEOUT_ACK 30u

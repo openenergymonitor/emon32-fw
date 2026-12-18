@@ -459,6 +459,7 @@ static void rfmConfigure(void) {
   if (rfmInit(&rfmOpt)) {
     rfmSetAESKey("89txbe4p8aik5kt3"); /* Default OEM AES key */
     if (rfmRecv) {
+      eicExtIntClrEn(EXTINT_RFM_REQ);
       rfmSetSpy(true);
       rfmRxStart();
     }

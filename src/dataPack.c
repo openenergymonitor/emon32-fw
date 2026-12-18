@@ -27,10 +27,14 @@ enum StrIdx_ {
   STR_PF     = 13,
   STR_I      = 14,
   STR_AP     = 15,
-  STR_FREQ   = 16
+  STR_FREQ   = 16,
+  STR_HUM    = 17,
+  STR_CO2    = 18,
+  STR_EMONTH = 19,
+  STR_BATT   = 20
 };
 
-#define CONV_STR_W 16
+#define CONV_STR_W 20
 
 /* "Fat" string with current length and buffer size. */
 typedef struct StrN {
@@ -41,6 +45,7 @@ typedef struct StrN {
 
 static void   catId(StrN_t *strD, uint32_t id, int32_t field, bool json);
 static void   catMsg(StrN_t *strD, uint32_t msg, bool json);
+static void   catTHId(StrN_t *strD, uint8_t id, uint8_t emonth, bool json);
 static void   initFields(StrN_t *pD, char *pS, const size_t m);
 static size_t strnCat(StrN_t *strD, const StrN_t *strS);
 static size_t strnCatFloat(StrN_t *strD, float v);
@@ -51,7 +56,7 @@ static size_t strnCatUint(StrN_t *strD, uint32_t v);
 static char tmpStr[CONV_STR_W] = {0};
 
 /* Strings that are inserted in the transmitted message */
-const StrN_t baseStr[17] = {
+const StrN_t baseStr[21] = {
     {.str = "MSG", .n = 3, .m = 4},    {.str = "V", .n = 1, .m = 2},
     {.str = "P", .n = 1, .m = 2},      {.str = "E", .n = 1, .m = 2},
     {.str = "pulse", .n = 5, .m = 6},  {.str = "t", .n = 1, .m = 2},
@@ -60,7 +65,9 @@ const StrN_t baseStr[17] = {
     {.str = "}", .n = 1, .m = 2},      {.str = ",", .n = 1, .m = 2},
     {.str = "analog", .n = 6, .m = 7}, {.str = "PF", .n = 2, .m = 3},
     {.str = "I", .n = 1, .m = 2},      {.str = "AP", .n = 2, .m = 3},
-    {.str = "F", .n = 1, .m = 2}};
+    {.str = "F", .n = 1, .m = 2},      {.str = "humidity", .n = 8, .m = 9},
+    {.str = "co2", .n = 3, .m = 4},    {.str = "emonTH", .n = 6, .m = 7},
+    {.str = "batt", .n = 4, .m = 5}};
 
 /*! @brief Append "<field><id>:" to the string
  *  @param [out] strD : pointer to the fat string
@@ -104,6 +111,21 @@ static void catMsg(StrN_t *strD, const uint32_t msg, const bool json) {
   strD->n += strnCatUint(strD, msg);
 }
 
+static void catTHId(StrN_t *strD, uint8_t id, uint8_t emonth, bool json) {
+  /* <{">emonTH<emonth><">:<id> */
+  if (json) {
+    strD->n += strnCat(strD, &baseStr[STR_LCURL]);
+    strD->n += strnCat(strD, &baseStr[STR_DQUOTE]);
+  }
+  strD->n += strnCat(strD, &baseStr[STR_EMONTH]);
+  strD->n += strnCatUint(strD, emonth);
+  if (json) {
+    strD->n += strnCat(strD, &baseStr[STR_DQUOTE]);
+  }
+  strD->n += strnCat(strD, &baseStr[STR_COLON]);
+  strD->n += strnCatUint(strD, id);
+}
+
 /*! @brief Initialise a fat string
  *  @param [out] pD : pointer to fat string
  *  @param [in] pS : pointer to string buffer
@@ -122,10 +144,15 @@ static void initFields(StrN_t *pD, char *pS, const size_t m) {
  *  @return number of characters copied
  */
 static size_t strnCatFromTmp(StrN_t *strD, const size_t len) {
+  if (strD->n >= strD->m) {
+    return 0;
+  }
+
   const size_t space  = strD->m - strD->n;
-  const size_t toCopy = (len < space) ? len : space;
+  const size_t toCopy = (len < space) ? len : space - 1u;
 
   memcpy(strD->str + strD->n, tmpStr, toCopy);
+  strD->str[strD->n + toCopy] = '\0';
   return toCopy;
 }
 
@@ -150,16 +177,21 @@ static size_t strnCat(StrN_t *strD, const StrN_t *strS) {
   /* Check bounds to make sure it won't go over the end. If so, return the
    * actual number of bytes that are copied.
    */
+  if (strD->n >= strD->m) {
+    return 0;
+  }
+
   size_t newLen;
   size_t bytesToCopy;
 
   bytesToCopy = strS->n;
   newLen      = strS->n + strD->n;
   if (newLen >= strD->m) {
-    bytesToCopy = strD->m - strD->n;
+    bytesToCopy = strD->m - strD->n - 1u;
   }
 
   memcpy((strD->str + strD->n), strS->str, bytesToCopy);
+  strD->str[strD->n + bytesToCopy] = '\0';
   return bytesToCopy;
 }
 
@@ -211,7 +243,7 @@ size_t dataPackSerial(const Emon32Dataset_t *pData, char *pDst,
   }
 
   /* Verbose serial output */
-  if (2u == pOpts->serialLog) {
+  if (2u == pOpts->serialLogLevel) {
     for (size_t i = 0; i < numCT; i++) {
       if (pOpts->json && !pOpts->pChsActive->CT[i]) {
         continue;
@@ -269,6 +301,50 @@ size_t dataPackSerial(const Emon32Dataset_t *pData, char *pDst,
   return strn.n;
 }
 
+size_t dataPackSerialRF(const RFMRxPkt_t *pData, char *pDst,
+                        const DataPackOpts_t *pOpts) {
+
+  const EmonTHReadings_t *readings = (EmonTHReadings_t *)pData->rxData;
+
+  uint8_t vTh = (pData->dataLen == 12) ? 2u : 3u;
+
+  StrN_t strn;
+  initFields(&strn, pDst, pOpts->bufSize);
+
+  catTHId(&strn, pData->senderID, vTh, pOpts->json);
+
+  /* Temperatures */
+  catId(&strn, 0, STR_TEMP, pOpts->json);
+  strn.n += strnCatInt(&strn, readings->iTemp);
+  catId(&strn, 1, STR_TEMP, pOpts->json);
+  strn.n += strnCatInt(&strn, readings->eTemp);
+
+  /* Humidity */
+  catId(&strn, 4096, STR_HUM, pOpts->json);
+  strn.n += strnCatUint(&strn, readings->iHumidity);
+
+  /* Battery */
+  catId(&strn, 4096, STR_BATT, pOpts->json);
+  strn.n += strnCatUint(&strn, readings->batt);
+
+  /* Pulse */
+  catId(&strn, 4096, STR_PULSE, pOpts->json);
+  strn.n += strnCatUint(&strn, readings->pulse);
+
+  /* CO2 (emonTH3 only) */
+  if (vTh == 3u) {
+    catId(&strn, 4096, STR_CO2, pOpts->json);
+    strn.n += strnCatUint(&strn, readings->co2);
+  }
+
+  /* Terminate with } for JSON and \r\n */
+  if (pOpts->json) {
+    strn.n += strnCat(&strn, &baseStr[STR_RCURL]);
+  }
+  strn.n += strnCat(&strn, &baseStr[STR_CRLF]);
+  return strn.n;
+}
+
 uint8_t dataPackPacked(const Emon32Dataset_t *pData, void *pPacked,
                        const PackedRange_t range) {
 
@@ -302,6 +378,4 @@ uint8_t dataPackPacked(const Emon32Dataset_t *pData, void *pPacked,
     }
     return sizeof(*pP);
   }
-
-  return 0u;
 }
