@@ -285,7 +285,7 @@ int utilLinearFit(const size_t n, const XY_t *pXY, XY_t *pMC) {
     sumXY = qfp_fadd(sumXY, qfp_fmul(x, y));
   }
 
-  const float denom = qfp_fmul(fn, sumX2) - qfp_fmul(sumX, sumX);
+  const float denom = qfp_fsub(qfp_fmul(fn, sumX2), qfp_fmul(sumX, sumX));
   /* Singular matrix, can't solve */
   if (0.0f == denom) {
     pMC->X = 0.0f;
