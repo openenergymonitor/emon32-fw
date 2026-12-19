@@ -1,5 +1,6 @@
 #include "driver_CLK.h"
 #include "board_def.h"
+#include "driver_PORT.h"
 #include "driver_SAMD.h"
 #include "emon32_samd.h"
 #include "fuses.h"
@@ -133,10 +134,20 @@ void clkSetup(void) {
 }
 
 void clkSetupTime(const bool srcIO) {
-  (void)srcIO; /* REVISIT for external clock in v1.1 onward hardware */
-  /* Connect OSC8M to generator 5 (timing peripherals) */
-  GCLK->GENCTRL.reg =
-      GCLK_GENCTRL_ID(GCLK_TIME) | GCLK_GENCTRL_SRC_OSC8M | GCLK_GENCTRL_GENEN;
+
+  if (srcIO) {
+    portPinMux(GRP_OSC1MHZ, PIN_OSC1MHZ, MUX_OSC1MHZ);
+  } else {
+    portPinDir(GRP_OSC1MHZ, PIN_OSC1MHZ, PIN_DIR_IN);
+    portPinDrv(GRP_OSC1MHZ, PIN_OSC1MHZ, PIN_DRV_CLR);
+    portPinCfg(GRP_OSC1MHZ, PIN_OSC1MHZ, PORT_PINCFG_PULLEN, PIN_CFG_SET);
+  }
+
+  uint32_t srcClk = srcIO ? GCLK_GENCTRL_SRC_GCLKIN : GCLK_GENCTRL_SRC_OSC8M;
+
+  /* Connect OSC8M or GLKIN to generator 5 for time keeping. */
+  GCLK->GENCTRL.reg = GCLK_GENCTRL_ID(GCLK_TIME) | srcClk | GCLK_GENCTRL_GENEN;
+
   while (GCLK->STATUS.bit.SYNCBUSY)
     ;
 }

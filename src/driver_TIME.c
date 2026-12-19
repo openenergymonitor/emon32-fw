@@ -166,7 +166,10 @@ uint32_t timerMillisDelta(const uint32_t prevMillis) {
 }
 
 void timerSetup(void) {
-  clkSetupTime(false);
+  const bool srcIO = (bool)(emon32BoardRevision() > 1u);
+  clkSetupTime(srcIO);
+  const uint16_t div =
+      srcIO ? TC_CTRLA_PRESCALER_DIV1 : TC_CTRLA_PRESCALER_DIV8;
 
   /* TIMER_ADC is used to trigger ADC sampling at constant rate. Enable APB
    * clock, run from generator 5 (GCLK_TIME) (OSC8M @ F_PERIPH).
@@ -178,9 +181,9 @@ void timerSetup(void) {
   /* Configure as 16bit counter (F_PERIPH / 8) -> F_TIMER_ADC.
    * In MFRQ mode, the CC0 register is used as the period.
    */
-  TIMER_ADC->COUNT16.CTRLA.reg =
-      TC_CTRLA_MODE_COUNT16 | TC_CTRLA_PRESCALER_DIV8 | TC_CTRLA_WAVEGEN_MFRQ |
-      TC_CTRLA_RUNSTDBY | TC_CTRLA_PRESCSYNC_RESYNC;
+  TIMER_ADC->COUNT16.CTRLA.reg = TC_CTRLA_MODE_COUNT16 | div |
+                                 TC_CTRLA_WAVEGEN_MFRQ | TC_CTRLA_RUNSTDBY |
+                                 TC_CTRLA_PRESCSYNC_RESYNC;
 
   /* TIMER_ADC MC0 match event to trigger ADC */
   TIMER_ADC->COUNT16.EVCTRL.bit.MCEO0 = 1;
@@ -203,8 +206,8 @@ void timerSetup(void) {
   PM->APBCMASK.reg |= TIMER_DELAY_APBCMASK;
   GCLK->CLKCTRL.reg = GCLK_CLKCTRL_ID(TIMER_DELAY_GCLK_ID) |
                       GCLK_CLKCTRL_GEN(GCLK_TIME) | GCLK_CLKCTRL_CLKEN;
-  TIMER_DELAY->COUNT32.CTRLA.reg = TC_CTRLA_MODE_COUNT32 |
-                                   TC_CTRLA_PRESCALER_DIV8 | TC_CTRLA_RUNSTDBY |
+  TIMER_DELAY->COUNT32.CTRLA.reg = TC_CTRLA_MODE_COUNT32 | div |
+                                   TC_CTRLA_RUNSTDBY |
                                    TC_CTRLA_PRESCSYNC_RESYNC;
 
   /* TIMER_TICK is used for accurate microsecond time keeping and hardware
@@ -219,9 +222,8 @@ void timerSetup(void) {
   while (TIMER_TICK->COUNT32.CTRLA.reg & TC_CTRLA_SWRST)
     ;
 
-  TIMER_TICK->COUNT32.CTRLA.reg = TC_CTRLA_MODE_COUNT32 |
-                                  TC_CTRLA_PRESCALER_DIV8 | TC_CTRLA_RUNSTDBY |
-                                  TC_CTRLA_PRESCSYNC_PRESC;
+  TIMER_TICK->COUNT32.CTRLA.reg = TC_CTRLA_MODE_COUNT32 | div |
+                                  TC_CTRLA_RUNSTDBY | TC_CTRLA_PRESCSYNC_PRESC;
 
   /* MC1 will be enabled dynamically when callbacks are scheduled */
   NVIC_EnableIRQ(TIMER_TICK_IRQn);

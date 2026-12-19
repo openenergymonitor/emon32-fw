@@ -112,12 +112,22 @@
 #define GRP_PINB 1u
 
 /* Revision information */
-#define GRP_REV0 GRP_PINA
-#define GRP_REV1 GRP_PINA
-#define GRP_REV2 GRP_PINB
-#define PIN_REV0 27u
-#define PIN_REV1 28u
-#define PIN_REV2 17u
+#define GRP_REV0     GRP_PINA
+#define GRP_REV1_1_0 GRP_PINA
+#define GRP_REV1_1_1 GRP_PINB
+#define GRP_REV2_1_0 GRP_PINB
+#define GRP_REV2_1_1 GRP_PINA
+
+#define PIN_REV0     27u
+#define PIN_REV1_1_0 28u
+#define PIN_REV1_1_1 10u
+#define PIN_REV2_1_0 17u
+#define PIN_REV2_1_1 2u
+
+/* External 1.0 MHz oscillator (v1.1 board onwards) */
+#define GRP_OSC1MHZ GRP_PINB
+#define PIN_OSC1MHZ 11u
+#define MUX_OSC1MHZ PORT_PMUX_PMUXE_H
 
 /* LEDs */
 #define GRP_LED_STATUS GRP_PINB
@@ -132,14 +142,19 @@
 #define PIN_OPA3    9u
 #define PIN_OPA1_PU 18u
 #define PIN_OPA2_PU 19u
+#define PIN_OPA3_PU 28u
 
-/* DISABLE_EXT_INTFn */
+/* RPi interface */
 #define GRP_DISABLE_EXTn GRP_PINB
 #define PIN_DISABLE_EXTn 16u
+#define GRP_RPI_PWR      GRP_PINA
+#define PIN_RPI_PWR      0u /* v1.1+ board only */
+
+/* 6CT Expander sense */
+#define GRP_EXP_SENSE GRP_PINB
+#define PIN_EXP_SENSE 30u
 
 /* ADC Pins */
-#define GRP_ADC_VMID   GRP_PINA
-#define PIN_ADC_VMID   2u
 #define GRP_ADC_VREF   GRP_PINA
 #define PIN_ADC_VREF   3u
 #define GRP_ADC_VSENS1 GRP_PINB

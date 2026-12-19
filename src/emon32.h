@@ -112,6 +112,12 @@ void debugPuts(const char *s);
 /*! @brief Configure the continuous energy monitoring system */
 void ecmConfigure(void);
 
+/*! @brief Get the board revision. Cached on first read to avoid need to read
+ * GPIO each time.
+ *  @return physical board revision
+ */
+uint32_t emon32BoardRevision(void);
+
 /*! @brief Set the pending event/interrupt flag for tasks that are not handled
  *         within an ISR
  *  @param [in] evt : Event source in enum

@@ -19,14 +19,6 @@ typedef enum eepromWrStatus_ {
   EEPROM_WR_TOO_SOON /* Too soon since last write, caller should retry later */
 } eepromWrStatus_t;
 
-/*! @brief Discover the size of the EEPROM
- *  @return size (in bytes) of the EEPROM. This should be a power-of-2.
- */
-uint32_t eepromDiscoverSize(void);
-
-/*! @brief Dump all the EEPROM data out on to the debug UART */
-void eepromDump(void);
-
 /*! @brief Set all data within a block to uniform value
  *  @param [in] startAddr : start address, must be on 16 byte boundary
  *  @param [in] val : value to write
@@ -56,9 +48,6 @@ bool eepromRead(uint32_t addr, void *pDst, size_t n);
  */
 eepromWLStatus_t eepromReadWL(void *pPktRd, uint32_t *pIdx);
 
-/*! @brief Do any required setup of the EEPROM */
-void eepromSetup(const uint32_t wlOffset);
-
 /*! @brief Wipe all data from the wear limiting block and reset headers */
 void eepromWLClear(void);
 
@@ -79,11 +68,6 @@ void eepromWLReset(const size_t len);
  *          EEPROM_WR_COMPLETE -> tried to continue, but all data sent
  */
 eepromWrStatus_t eepromWrite(uint32_t addr, const void *pSrc, const size_t n);
-
-/*! @brief Continue a multi page write to EEPROM
- *  @return status of the write
- */
-eepromWrStatus_t eepromWriteContinue(void);
 
 /*! @brief Save data to EEPROM with wear leveling (blocking).
  *  @param [in] pPktWr : pointer to write packet

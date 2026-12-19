@@ -322,6 +322,26 @@ static void evtClear(const EVTSRC_t evt) {
   __enable_irq();
 }
 
+uint32_t emon32BoardRevision(void) {
+  static bool     read          = false;
+  static uint32_t boardRevision = 0;
+
+  if (!read) {
+    read = true;
+    /* Had to re-order pins, so REV0 must be 0 for all boards after v1.0 */
+    if (portPinValue(GRP_REV0, PIN_REV0)) {
+      boardRevision = 1u;
+    } else {
+      uint32_t rev12[2] = {0};
+
+      rev12[0]      = (uint32_t)portPinValue(GRP_REV1_1_1, PIN_REV1_1_1);
+      rev12[1]      = (uint32_t)portPinValue(GRP_REV2_1_1, PIN_REV2_1_1);
+      boardRevision = rev12[0] << 1u | rev12[1] << 2u;
+    }
+  }
+  return boardRevision;
+}
+
 void emon32EventSet(const EVTSRC_t evt) {
   /* Disable interrupts during RMW update of event status */
   uint32_t evtDecode = (1u << evt);
@@ -334,18 +354,22 @@ void emon32ExpanderSetup(void) {
   bool           ct7_12 = false;
   extern uint8_t pinsADC[][2];
 
-  for (size_t i = 0; i < 6u; i++) {
-    if (pConfig->ctCfg[i + 6u].ctActive) {
-      ct7_12 = true;
-      break;
+  if (1u == emon32BoardRevision()) {
+    for (size_t i = 0; i < 6u; i++) {
+      if (pConfig->ctCfg[i + 6u].ctActive) {
+        ct7_12 = true;
+        break;
+      }
     }
+  } else {
+    ct7_12 = portPinValue(GRP_EXP_SENSE, PIN_EXP_SENSE);
   }
 
   /* Configure the expander pins as ADC inputs or GPIO with pull down. This
    * removes any floating voltages on these pins. */
   for (size_t i = 0; i < 6u; i++) {
-    const uint8_t grp = pinsADC[i + 11u][0];
-    const uint8_t pin = pinsADC[i + 11u][1];
+    const uint8_t grp = pinsADC[i + 10u][0];
+    const uint8_t pin = pinsADC[i + 10u][1];
     if (ct7_12) {
       portPinMux(grp, pin, PORT_PMUX_PMUXE_B_Val);
     } else {
@@ -662,8 +686,8 @@ static void tempSample(const uint32_t numTempSensors) {
  *  @return number of temperature sensors found
  */
 static uint32_t tempSetup(Emon32Dataset_t *pData) {
-  const uint8_t opaPins[NUM_OPA] = {PIN_OPA1, PIN_OPA2};
-  const uint8_t opaPUs[NUM_OPA]  = {PIN_OPA1_PU, PIN_OPA2_PU};
+  const uint8_t opaPins[NUM_OPA] = {PIN_OPA1, PIN_OPA2, PIN_OPA3};
+  const uint8_t opaPUs[NUM_OPA]  = {PIN_OPA1_PU, PIN_OPA2_PU, PIN_OPA3_PU};
 
   uint32_t       numTempSensors = 0;
   DS18B20_conf_t dsCfg          = {0};
@@ -829,7 +853,6 @@ int main(void) {
    * non-volatile memory (NVM). If the NVM has not been used before then
    * store default configuration and 0 energy accumulator area.
    */
-  serialPuts("> Reading configuration and accumulators from NVM...\r\n");
   pConfig = configLoadFromNVM();
 
   /* Load the accumulated energy and pulse values from NVM. */

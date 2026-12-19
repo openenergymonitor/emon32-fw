@@ -85,9 +85,6 @@ static uint8_t       lastI2CErrRetries     = 0;
 static uint16_t      lastI2CErrSercomState = 0;
 static uint16_t      lastI2CErrPreState    = 0; /* STATUS before i2cActivate */
 
-/* Local values */
-static uint32_t eepromSizeBytes = EEPROM_SIZE;
-
 /* Precalculate wear limiting addresses. */
 static const size_t wlBlkCnt  = (EEPROM_SIZE - EEPROM_WL_OFFSET) / WL_PKT_SIZE;
 static const size_t wlBlkSize = WL_PKT_SIZE;
@@ -262,56 +259,6 @@ static I2CM_Status_t writeBytes(wrLocal_t *wr, uint32_t n) {
   wr->n_residual -= nToWrite;
 
   return i2cm_s;
-}
-
-uint32_t eepromDiscoverSize(void) {
-  /* Read the first 16 bytes as the key value, then search on each power-of-2
-   * boundary for a match. Store the found value so it only has to be done
-   * once. Start at index 256, minimum possible size.
-   */
-
-  uint8_t  keys[16];
-  uint8_t  trial[16];
-  uint32_t index      = 0x80; /* Shifted at least once */
-  uint32_t matchbytes = 0;
-
-  if (0 != eepromSizeBytes) {
-    return eepromSizeBytes;
-  }
-
-  eepromRead(0, keys, 16);
-
-  while (0xFFFF != matchbytes) {
-    matchbytes = 0;
-    index <<= 1;
-    eepromRead(index, trial, 16);
-    for (size_t i = 0; i < 16; i++) {
-      if (keys[i] == trial[i]) {
-        matchbytes |= (1 << i);
-      }
-    }
-    timerDelay_ms(1);
-  }
-
-  return index;
-}
-
-void eepromDump(void) {
-  /* Write out EEPROM content to debug UART 16 bytes (one page) at a time.
-   * Each byte is written out as hex with a space in between
-   */
-  uint8_t eeprom[16];
-
-  /* Pages */
-  for (size_t i = 0; i < (eepromSizeBytes / 16); i++) {
-    /* Bytes in page */
-    eepromRead((i * 16), eeprom, 16);
-    printf_("%04x: ", (i * 16));
-    for (size_t j = 0; j < 16; j++) {
-      printf_("%02x ", eeprom[j]);
-    }
-    printf_("\r\n");
-  }
 }
 
 void eepromInitBlock(uint32_t startAddr, const uint32_t val, size_t n) {
@@ -548,8 +495,9 @@ eepromWrStatus_t eepromWrite(uint32_t addr, const void *pSrc, const size_t n) {
       return EEPROM_WR_COMPLETE;
     }
 
-    /* Check if enough time has passed since last write. If not, return TOO_SOON
-     * instead of busy-waiting. This allows async callers to reschedule.
+    /* Check if enough time has passed since last write. If not, return
+     * TOO_SOON instead of busy-waiting. This allows async callers to
+     * reschedule.
      */
     if (timerMicrosDelta(tLastWrite_us) < EEPROM_WR_TIME) {
       return EEPROM_WR_TOO_SOON;
@@ -587,8 +535,6 @@ eepromWrStatus_t eepromWrite(uint32_t addr, const void *pSrc, const size_t n) {
   return (I2CM_SUCCESS == writeBytes(&wrLocal, nBytes)) ? EEPROM_WR_PEND
                                                         : EEPROM_WR_FAIL;
 }
-
-eepromWrStatus_t eepromWriteContinue(void) { return eepromWrite(0, 0, 0); }
 
 /*! @brief Perform I2C bus recovery for internal EEPROM bus */
 static void eepromBusRecovery(void) {
@@ -797,7 +743,8 @@ bool eepromWriteWLBusy(void) { return (wlAsyncCtx.state != WL_ASYNC_IDLE); }
 
 /*! @brief Start an asynchronous wear-leveled write operation
  *  @param [in] pPktWr : pointer to write packet
- *  @param [out] pIdx : pointer to the value of the index to write to (optional)
+ *  @param [out] pIdx : pointer to the value of the index to write to
+ * (optional)
  *  @return EEPROM_WR_BUSY if another write is in progress, EEPROM_WR_PEND
  * otherwise
  */

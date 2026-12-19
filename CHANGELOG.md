@@ -7,6 +7,9 @@
 
 - RFM Rx mode allows Tx6 to act as OEM base.
   - Support emonTH2, emonTH3, and emonTx6 nodes.
+- Support for external precision time base (v1.1 hardware only).
+- Hardware presence indication for CT expander (v1.1 hardware only).
+- Power switch for Raspberry Pi (v1.1 hardware only).
 - Correct mapping of saved DS18B20 to logical position.
 - Disabled CT no longer clears Wh accumulated.
 - Saved Wh used only on first CM setup.

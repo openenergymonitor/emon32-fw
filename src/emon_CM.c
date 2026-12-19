@@ -8,11 +8,6 @@
 
 #else
 
-#include <assert.h>
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "emonCM_test.h"
 
 #endif /* HOSTED */
