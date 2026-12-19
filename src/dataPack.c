@@ -307,25 +307,29 @@ size_t dataPackSerialRF(const RFMRxPkt_t *pData, char *pDst,
   const EmonTHReadings_t *readings = (EmonTHReadings_t *)pData->rxData;
 
   uint8_t vTh = (pData->dataLen == 12) ? 2u : 3u;
+  float   tmp = 0.0f;
 
   StrN_t strn;
   initFields(&strn, pDst, pOpts->bufSize);
-
   catTHId(&strn, pData->senderID, vTh, pOpts->json);
 
-  /* Temperatures */
+  /* Temperatures; internal is 10x, external is 100x */
   catId(&strn, 0, STR_TEMP, pOpts->json);
-  strn.n += strnCatInt(&strn, readings->iTemp);
+  tmp = qfp_fdiv(qfp_int2float(readings->iTemp), 10.0f);
+  strn.n += strnCatFloat(&strn, tmp);
   catId(&strn, 1, STR_TEMP, pOpts->json);
-  strn.n += strnCatInt(&strn, readings->eTemp);
+  tmp = qfp_fdiv(qfp_int2float(readings->eTemp), 100.0f);
+  strn.n += strnCatFloat(&strn, tmp);
 
-  /* Humidity */
+  /* Humidity is 10x */
   catId(&strn, 4096, STR_HUM, pOpts->json);
-  strn.n += strnCatUint(&strn, readings->iHumidity);
+  tmp = qfp_fdiv(qfp_uint2float(readings->iHumidity), 10.0f);
+  strn.n += strnCatFloat(&strn, tmp);
 
-  /* Battery */
+  /* Battery is 100x */
   catId(&strn, 4096, STR_BATT, pOpts->json);
-  strn.n += strnCatUint(&strn, readings->batt);
+  tmp = qfp_fdiv(qfp_uint2float(readings->batt), 100.0f);
+  strn.n += strnCatFloat(&strn, tmp);
 
   /* Pulse */
   catId(&strn, 4096, STR_PULSE, pOpts->json);
