@@ -62,6 +62,11 @@ void rfmRxData(RFMRxPkt_t *pDst);
  */
 bool rfmRxDone(void);
 
+/*! @brief Clears the RFM's Rx state
+ *  @return true if successful, false otherwise
+ */
+bool rfmRxStop(void);
+
 /*! @brief Starts the RFM's Rx channel
  */
 void rfmRxStart(void);

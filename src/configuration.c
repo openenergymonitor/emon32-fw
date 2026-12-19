@@ -1183,10 +1183,16 @@ static bool configureRFEnable(void) {
 
   rfmSetSpy(rfm == RFM_Rx);
   if (rfm == RFM_Rx) {
-    eicExtIntClrEn(EXTINT_RFM_REQ);
+    eicExtIntDis(EXTINT_RFM_REQ);
     rfmRxStart();
+    eicExtIntClrEn(EXTINT_RFM_REQ);
   } else {
     eicExtIntDis(EXTINT_RFM_REQ);
+    if (rfm == RFM_OFF) {
+      if (!rfmRxStop()) {
+        return false;
+      }
+    }
   }
 
   return true;

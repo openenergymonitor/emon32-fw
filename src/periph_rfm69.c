@@ -304,6 +304,19 @@ static void rfmRxRestart(void) {
   rfmTx.tSPI_us = timerMicros();
 }
 
+bool rfmRxStop(void) {
+  eicExtIntDis(EXTINT_RFM_REQ);
+
+  if (!rfmSetMode(RFM69_MODE_STANDBY)) {
+    return false;
+  }
+
+  /* W1C to flush FIFO and flags. */
+  rfmWriteReg(REG_IRQFLAGS2, RFM_IRQFLAGS2_FIFOOVERRUN);
+  memset(&rfmRx, 0, sizeof(rfmRx));
+  return true;
+}
+
 static RFMSend_t rfmSendPacket(void) {
   uint32_t tStart = timerMillis();
   (void)rfmSetMode(RFM69_MODE_STANDBY); // Turn off Rx while filling FIFO
