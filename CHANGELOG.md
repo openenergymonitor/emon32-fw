@@ -6,6 +6,7 @@
 ## v1.3.0
 
 - RFM Rx mode allows Tx6 to act as OEM base.
+  - Support emonTH2, emonTH3, and emonTx6 nodes.
 - Correct mapping of saved DS18B20 to logical position.
 - Disabled CT no longer clears Wh accumulated.
 - Saved Wh used only on first CM setup.

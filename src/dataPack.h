@@ -17,6 +17,8 @@ typedef struct DataPackOpts_ {
   CHActive_t *pChsActive;
   size_t      bufSize;
   bool        json;
+  bool        fromRF;
+  uint8_t     nodeID;
   uint8_t     serialLogLevel;
 } DataPackOpts_t;
 

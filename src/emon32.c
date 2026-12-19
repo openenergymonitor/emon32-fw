@@ -470,21 +470,25 @@ static void rfmReceive(void) {
   const RfmUse_t rf = (RfmUse_t)pConfig->RfmCfg.useRFM;
   if ((rf == RFM_Rx) && rfmRxDone()) {
     uint8_t    rxData[RFM_BUFFER_SIZE];
-    char       txBuffer[128];
+    char       txBuffer[TX_BUFFER_W];
     RFMRxPkt_t rxPkt = {.dataLen = 0, .senderID = 0, .rxData = rxData};
     rfmRxData(&rxPkt);
 
     rfmRxStart();
 
-    /* Only attempt to decode 12/14 bytes (TH2 and TH3 respectively) */
-    if (rxPkt.dataLen == 12u || rxPkt.dataLen == 14u) {
-      const DataPackOpts_t opts = {.bufSize        = 128u,
+    /* Only attempt to decode >10 */
+    if (rxPkt.dataLen > 10u) {
+      const DataPackOpts_t opts = {.bufSize        = TX_BUFFER_W,
                                    .json           = pConfig->baseCfg.useJson,
                                    .serialLogLevel = 0u,
-                                   .pChsActive     = NULL};
+                                   .pChsActive     = NULL,
+                                   .fromRF         = true,
+                                   .nodeID         = rxPkt.senderID};
 
-      dataPackSerialRF(&rxPkt, txBuffer, &opts);
-      serialPuts(txBuffer);
+      /* Only attempt to print if valid */
+      if (dataPackSerialRF(&rxPkt, txBuffer, &opts)) {
+        serialPuts(txBuffer);
+      }
     }
   }
 }
@@ -765,10 +769,11 @@ static void transmitData(const Emon32Dataset_t *pSrc, uint32_t *pPkt) {
     const DataPackOpts_t opts = {.bufSize        = TX_BUFFER_W,
                                  .json           = pConfig->baseCfg.useJson,
                                  .serialLogLevel = pConfig->baseCfg.logToSerial,
-                                 .pChsActive     = &chsActive};
+                                 .pChsActive     = &chsActive,
+                                 .fromRF         = false,
+                                 .nodeID         = 0u};
 
     (void)dataPackSerial(pSrc, txBuffer, &opts);
-
     serialPuts(txBuffer);
   }
 }

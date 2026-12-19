@@ -74,13 +74,6 @@ typedef struct __attribute__((__packed__)) PackedDataTempPulse_ {
   int16_t  analog[NUM_AIN];
 } PackedDataTempPulse_t;
 
-typedef struct __attribute__((__packed__)) PackedDataCommon_ {
-  uint32_t msg;
-  uint16_t V[NUM_V];
-  int16_t  P[NUM_CT / 2];
-  int32_t  E[NUM_CT / 2];
-} PackedDataCommon_t;
-
 /* Maximum size of RFM69CW data buffer is 61 bytes.
  */
 _Static_assert((sizeof(PackedDataCT_t)) < 62, "PackedDataCT_t > 61 bytes");

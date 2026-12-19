@@ -31,10 +31,11 @@ enum StrIdx_ {
   STR_HUM    = 17,
   STR_CO2    = 18,
   STR_EMONTH = 19,
-  STR_BATT   = 20
+  STR_BATT   = 20,
+  STR_EMONTX = 21
 };
 
-#define CONV_STR_W 20
+#define CONV_STR_W 21
 
 /* "Fat" string with current length and buffer size. */
 typedef struct StrN {
@@ -46,6 +47,7 @@ typedef struct StrN {
 static void   catId(StrN_t *strD, uint32_t id, int32_t field, bool json);
 static void   catMsg(StrN_t *strD, uint32_t msg, bool json);
 static void   catTHId(StrN_t *strD, uint8_t id, uint8_t emonth, bool json);
+static void   catTx(StrN_t *strD, const DataPackOpts_t *pOpts);
 static void   initFields(StrN_t *pD, char *pS, const size_t m);
 static size_t strnCat(StrN_t *strD, const StrN_t *strS);
 static size_t strnCatFloat(StrN_t *strD, float v);
@@ -56,7 +58,7 @@ static size_t strnCatUint(StrN_t *strD, uint32_t v);
 static char tmpStr[CONV_STR_W] = {0};
 
 /* Strings that are inserted in the transmitted message */
-const StrN_t baseStr[21] = {
+const StrN_t baseStr[(CONV_STR_W + 1u)] = {
     {.str = "MSG", .n = 3, .m = 4},    {.str = "V", .n = 1, .m = 2},
     {.str = "P", .n = 1, .m = 2},      {.str = "E", .n = 1, .m = 2},
     {.str = "pulse", .n = 5, .m = 6},  {.str = "t", .n = 1, .m = 2},
@@ -67,7 +69,7 @@ const StrN_t baseStr[21] = {
     {.str = "I", .n = 1, .m = 2},      {.str = "AP", .n = 2, .m = 3},
     {.str = "F", .n = 1, .m = 2},      {.str = "humidity", .n = 8, .m = 9},
     {.str = "co2", .n = 3, .m = 4},    {.str = "emonTH", .n = 6, .m = 7},
-    {.str = "batt", .n = 4, .m = 5}};
+    {.str = "batt", .n = 4, .m = 5},   {.str = "emonTx", .n = 6, .m = 7}};
 
 /*! @brief Append "<field><id>:" to the string
  *  @param [out] strD : pointer to the fat string
@@ -97,10 +99,9 @@ static void catId(StrN_t *strD, const uint32_t id, const int32_t field,
  *  @param [in] json : select format
  */
 static void catMsg(StrN_t *strD, const uint32_t msg, const bool json) {
-  /* <{">MSG<">:<"><#><"> */
+  /* <">MSG<">:<"><#><"> */
 
   if (json) {
-    strD->n += strnCat(strD, &baseStr[STR_LCURL]);
     strD->n += strnCat(strD, &baseStr[STR_DQUOTE]);
   }
   strD->n += strnCat(strD, &baseStr[STR_MSG]);
@@ -124,6 +125,27 @@ static void catTHId(StrN_t *strD, uint8_t id, uint8_t emonth, bool json) {
   }
   strD->n += strnCat(strD, &baseStr[STR_COLON]);
   strD->n += strnCatUint(strD, id);
+}
+
+static void catTx(StrN_t *strD, const DataPackOpts_t *pOpts) {
+  /* Opens the serial field for emonTx/Pi3 reporting. If from an RF source this
+   * also includes the node ID; if not, just the opening brace if JSON.
+   */
+  if (pOpts->json) {
+    strD->n += strnCat(strD, &baseStr[STR_LCURL]);
+  }
+  if (pOpts->fromRF) {
+    if (pOpts->json) {
+      strD->n += strnCat(strD, &baseStr[STR_DQUOTE]);
+    }
+    strD->n += strnCat(strD, &baseStr[STR_EMONTX]);
+    if (pOpts->json) {
+      strD->n += strnCat(strD, &baseStr[STR_DQUOTE]);
+    }
+    strD->n += strnCat(strD, &baseStr[STR_COLON]);
+    strD->n += strnCatUint(strD, pOpts->nodeID);
+    strD->n += strnCat(strD, &baseStr[STR_COMMA]);
+  }
 }
 
 /*! @brief Initialise a fat string
@@ -203,6 +225,7 @@ size_t dataPackSerial(const Emon32Dataset_t *pData, char *pDst,
   StrN_t strn;
   initFields(&strn, pDst, pOpts->bufSize);
 
+  catTx(&strn, pOpts);
   catMsg(&strn, pData->msgNum, pOpts->json);
 
   /* V channels; only print V2/V3 if either active */
@@ -304,48 +327,116 @@ size_t dataPackSerial(const Emon32Dataset_t *pData, char *pDst,
 size_t dataPackSerialRF(const RFMRxPkt_t *pData, char *pDst,
                         const DataPackOpts_t *pOpts) {
 
-  const EmonTHReadings_t *readings = (EmonTHReadings_t *)pData->rxData;
-
-  uint8_t vTh = (pData->dataLen == 12) ? 2u : 3u;
-  float   tmp = 0.0f;
-
   StrN_t strn;
   initFields(&strn, pDst, pOpts->bufSize);
-  catTHId(&strn, pData->senderID, vTh, pOpts->json);
 
-  /* Temperatures; internal is 10x, external is 100x */
-  catId(&strn, 0, STR_TEMP, pOpts->json);
-  tmp = qfp_fdiv(qfp_int2float(readings->iTemp), 10.0f);
-  strn.n += strnCatFloat(&strn, tmp);
-  catId(&strn, 1, STR_TEMP, pOpts->json);
-  tmp = qfp_fdiv(qfp_int2float(readings->eTemp), 100.0f);
-  strn.n += strnCatFloat(&strn, tmp);
+  /* Decode emonTHx and emonTx6 depending on packet length */
+  if (pData->dataLen < 20u) {
 
-  /* Humidity is 10x */
-  catId(&strn, 4096, STR_HUM, pOpts->json);
-  tmp = qfp_fdiv(qfp_uint2float(readings->iHumidity), 10.0f);
-  strn.n += strnCatFloat(&strn, tmp);
+    /* Only handle known THx packet sizes. */
+    if ((pData->dataLen != 12u) && (pData->dataLen != 14u)) {
+      return 0;
+    }
 
-  /* Battery is 100x */
-  catId(&strn, 4096, STR_BATT, pOpts->json);
-  tmp = qfp_fdiv(qfp_uint2float(readings->batt), 100.0f);
-  strn.n += strnCatFloat(&strn, tmp);
+    const EmonTHReadings_t *readings = (EmonTHReadings_t *)pData->rxData;
 
-  /* Pulse */
-  catId(&strn, 4096, STR_PULSE, pOpts->json);
-  strn.n += strnCatUint(&strn, readings->pulse);
+    uint8_t vTh = (pData->dataLen == 12) ? 2u : 3u;
+    float   tmp = 0.0f;
 
-  /* CO2 (emonTH3 only) */
-  if (vTh == 3u) {
-    catId(&strn, 4096, STR_CO2, pOpts->json);
-    strn.n += strnCatUint(&strn, readings->co2);
+    catTHId(&strn, pData->senderID, vTh, pOpts->json);
+
+    /* Temperatures; internal is 10x, external is 100x */
+    catId(&strn, 0, STR_TEMP, pOpts->json);
+    tmp = qfp_fdiv(qfp_int2float(readings->iTemp), 10.0f);
+    strn.n += strnCatFloat(&strn, tmp);
+    catId(&strn, 1, STR_TEMP, pOpts->json);
+    tmp = qfp_fdiv(qfp_int2float(readings->eTemp), 100.0f);
+    strn.n += strnCatFloat(&strn, tmp);
+
+    /* Humidity is 10x */
+    catId(&strn, 4096, STR_HUM, pOpts->json);
+    tmp = qfp_fdiv(qfp_uint2float(readings->iHumidity), 10.0f);
+    strn.n += strnCatFloat(&strn, tmp);
+
+    /* Battery is 100x */
+    catId(&strn, 4096, STR_BATT, pOpts->json);
+    tmp = qfp_fdiv(qfp_uint2float(readings->batt), 100.0f);
+    strn.n += strnCatFloat(&strn, tmp);
+
+    /* Pulse */
+    catId(&strn, 4096, STR_PULSE, pOpts->json);
+    strn.n += strnCatUint(&strn, readings->pulse);
+
+    /* CO2 (emonTH3 only) */
+    if (vTh == 3u) {
+      catId(&strn, 4096, STR_CO2, pOpts->json);
+      strn.n += strnCatUint(&strn, readings->co2);
+    }
+
+    /* Terminate with } for JSON and \r\n */
+    if (pOpts->json) {
+      strn.n += strnCat(&strn, &baseStr[STR_RCURL]);
+    }
+    strn.n += strnCat(&strn, &baseStr[STR_CRLF]);
+  } else {
+    /* Only handle known packet sizes */
+    if ((pData->dataLen != sizeof(PackedDataCT_t)) &&
+        (pData->dataLen != sizeof(PackedDataTempPulse_t))) {
+      return 0;
+    }
+
+    const PackedDataCT_t        *pCt = (PackedDataCT_t *)pData->rxData;
+    const PackedDataTempPulse_t *pTP = (PackedDataTempPulse_t *)pData->rxData;
+
+    const bool isCT = pData->dataLen == sizeof(PackedDataCT_t);
+
+    catTx(&strn, pOpts);
+    catMsg(&strn, (isCT ? pCt->msg : pTP->msg), pOpts->json);
+
+    if (isCT) {
+
+      for (size_t i = 0; i < NUM_V; i++) {
+        catId(&strn, i + 1u, STR_V, pOpts->json);
+        strn.n +=
+            strnCatFloat(&strn, qfp_fdiv(qfp_uint2float(pCt->V[i]), 100.0f));
+      }
+
+      for (size_t i = 0; i < (NUM_CT / 2); i++) {
+        catId(&strn, i + 1u, STR_P, pOpts->json);
+        strn.n += strnCatInt(&strn, pCt->P[i]);
+      }
+
+      for (size_t i = 0; i < (NUM_CT / 2); i++) {
+        catId(&strn, i + 1u, STR_E, pOpts->json);
+        strn.n += strnCatInt(&strn, pCt->E[i]);
+      }
+
+    } else {
+
+      catId(&strn, 3u, STR_ANALOG, pOpts->json);
+      strn.n += strnCatUint(&strn, pTP->analog[0]);
+
+      for (size_t i = 0; i < NUM_OPA; i++) {
+        catId(&strn, i + 1u, STR_PULSE, pOpts->json);
+        strn.n += strnCatUint(&strn, pTP->pulse[i]);
+      }
+
+      for (size_t i = 0; i < TEMP_MAX_ONEWIRE; i++) {
+        if (pOpts->json && (pTP->temp[i] == 30000)) {
+          continue;
+        }
+
+        catId(&strn, i + 1u, STR_TEMP, pOpts->json);
+        strn.n +=
+            strnCatFloat(&strn, qfp_fdiv(qfp_int2float(pTP->temp[i]), 100.0f));
+      }
+    }
+
+    if (pOpts->json) {
+      strn.n += strnCat(&strn, &baseStr[STR_RCURL]);
+    }
+    strn.n += strnCat(&strn, &baseStr[STR_CRLF]);
   }
-
-  /* Terminate with } for JSON and \r\n */
-  if (pOpts->json) {
-    strn.n += strnCat(&strn, &baseStr[STR_RCURL]);
-  }
-  strn.n += strnCat(&strn, &baseStr[STR_CRLF]);
   return strn.n;
 }
 
