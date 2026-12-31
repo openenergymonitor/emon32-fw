@@ -123,12 +123,6 @@ void configRxQueueChar(const uint8_t c);
 /*! @brief Process queued received characters */
 void configRxProcess(void);
 
-/*! @brief Check if waiting for confirmation and handle if yes
- *  @param [in] c : character received
- *  @return true if character was handled as confirmation, false otherwise
- */
-bool configHandleConfirmation(const uint8_t c);
-
 /*! @brief Check for confirmation timeout (call periodically from main loop)
  *  @details Checks if a confirmation has been pending for >30s and cancels it
  */
