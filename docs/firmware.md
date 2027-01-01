@@ -26,7 +26,7 @@ To update the emonPi3 using the command line, you can use the [BOSSA](https://gi
 - Connect to the emonPi3 via SSH, it's disabled by default, use the push button & LCD to enabled it, see [emonSD download page](https://docs.openenergymonitor.org/emonsd/download.html) for credentials
 - Open a serial connection using, for example, `minicom` to `/dev/ttyAMA0` (`minicom -D /dev/ttyAMA0 -b 115200`)
 - Enter 'e' and then press Enter.
-- You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Press 'y' to continue, or any other key to cancel.
+- You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Enter `y` (followed by Enter) to continue; any other input cancels.
 - The emonPi3's LED will slowly pulse green indicating it is in the bootloader.
 - To check the bootloader is responsive, run `bossac -p /dev/ttyAMA0 -i`.
 - To upload the compiled firware, run `bossac -p /dev/ttyAMA0 -e -w -v -R --offset=0x2000 path/to/.bin`.
@@ -46,7 +46,7 @@ To update the emonTx6's firmware from a desktop, the following steps are taken:
 1. Connect a USB cable to the emonTx6's USB-C socket.
 2. Open a serial connection using, for example, `minicom` (e.g. `minicom -D /dev/ttyACM0 -b 115200`) or the Arduino serial monitor.
 3. Enter 'e' and then press Enter.
-4. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Press 'y' to continue, or any other key to cancel.
+4. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Enter `y` (followed by Enter) to continue; any other input cancels.
 5. The emonTx6's LED will slowly pulse red and a drive called `EMONBOOT` will appear in the file manager.
 6. Drag and drop the firmware image ending `.uf2` to the `EMONBOOT` folder.
 7. The emonTx6 will reboot and enter the application.
@@ -70,7 +70,7 @@ When configured as an emonPi3, the bootloader is accessed through the internal s
 
 1. Open a serial connection using, for example, `minicom` to `/dev/ttyS0` (`minicom -D /dev/ttyS0 -b 115200`)
 2. Enter 'e' and then press Enter.
-3. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Press 'y' to continue, or any other key to cancel.
+3. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Enter `y` (followed by Enter) to continue; any other input cancels.
 4. The emonPi3's LED will slowly pulse green indicating it is in the bootloader.
 5. To check the bootloader is responsive, run `bossac -p /dev/ttyS0 -i`.
 6. To upload the compiled firmare, in the `emon32-fw` folder run `bossac -p /dev/ttyS0 -e -w -v -R --offset=0x2000 bin/bootloaders/change-bootloader-usb.bin`.
@@ -81,7 +81,7 @@ When configured as an emonPi3, the bootloader is accessed through the internal s
 1. Connect a USB cable to the emonTx6's USB-C socket.
 2. Open a serial connection using, for example, `minicom` (e.g. `minicom -D /dev/ttyACM0 -b 115200`) or the Arduino serial monitor.
 3. Enter 'e' and then press Enter.
-4. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Press 'y' to continue, or any other key to cancel.
+4. You will be prompted to reboot to enter the bootloader. Any unsaved configuration changes at this point will be lost. Enter `y` (followed by Enter) to continue; any other input cancels.
 5. The emonTx6's LED will slowly pulse red and a drive called `EMONBOOT` will appear in the file manager.
 6. Drag and drop `bin/bootloaders/change-bootloader-uart.uf2` to `EMONBOOT`.
 7. You can now upload the firmware as described above, skipping steps 1-4 as it will already be in the bootloader.

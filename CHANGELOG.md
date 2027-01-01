@@ -21,6 +21,7 @@
 - Accumulators saved based on each channel.
 - Manual report trigger uses correct time period.
 - More robust handling of NVM errors.
+- Confirmation requires a complete `y` line; a following command starting with `y` (e.g. `ye1 100`) no longer confirms.
 
 ## v1.2.1
 

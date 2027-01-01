@@ -1727,27 +1727,8 @@ static void shutdownPi(void) {
  * Confirmation handling
  *************************************/
 
-/*! @brief Check if waiting for confirmation and handle if yes
- *  @param [in] c : character received
- *  @return true if character was handled as confirmation, false otherwise
- */
-bool configHandleConfirmation(const uint8_t c) {
-  if (CONFIRM_IDLE == confirmState) {
-    return false; /* Not waiting for confirmation */
-  }
-
-  /* Reject CR/LF so the double line ending doesn't clear confirmation */
-  if (('\n' == c) || ('\r' == c)) {
-    return false;
-  }
-
-  /* We're waiting for confirmation - handle it */
-  handleConfirmation((char)c);
-  return true;
-}
-
 /*! @brief Handle confirmation response (async, internal)
- *  @param [in] c : character received ('y' or 'n' expected)
+ *  @param [in] c : 'y' to proceed, anything else cancels
  */
 static void handleConfirmation(char c) {
   volatile uint32_t    *p_blsm;
@@ -2071,7 +2052,22 @@ static void configProcessCmdCleanup(void) {
 void configProcessCmd(void) {
   cmdArgs = inBufferTok();
 
+  /* An empty line is ignored, including while waiting for confirmation, so
+   * the second character of a CRLF line ending doesn't cancel it.
+   */
   if (0 == cmdArgs.argc) {
+    configProcessCmdCleanup();
+    return;
+  }
+
+  /* A pending confirmation consumes the whole line. Only a line that is
+   * exactly "y" proceeds; anything else (e.g. "ye1 100") cancels and is
+   * discarded rather than run as a command.
+   */
+  if (CONFIRM_IDLE != confirmState) {
+    const bool confirmed =
+        (1u == cmdArgs.argc) && (0 == strcmp(cmdArgs.argv[0], "y"));
+    handleConfirmation(confirmed ? 'y' : 'n');
     configProcessCmdCleanup();
     return;
   }
@@ -2308,8 +2304,6 @@ void configRxProcess(void) {
       break;
     }
 
-    if (!configHandleConfirmation(c)) {
-      configCmdChar(c);
-    }
+    configCmdChar(c);
   }
 }
